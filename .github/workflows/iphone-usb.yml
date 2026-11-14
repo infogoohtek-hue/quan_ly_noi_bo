@@ -30,6 +30,8 @@ jobs:
           staging="$(mktemp -d)"
           mkdir "$staging/Payload"
           ditto "$app" "$staging/Payload/SoXuatNhap.app"
+          # AltServer uses the display name to register an App ID that accepts ASCII.
+          /usr/libexec/PlistBuddy -c 'Set :CFBundleDisplayName So Xuat Nhap' "$staging/Payload/SoXuatNhap.app/Info.plist"
           ditto -c -k --keepParent "$staging/Payload" "$RUNNER_TEMP/SoXuatNhap.ipa"
           unzip -tq "$RUNNER_TEMP/SoXuatNhap.ipa"
 
