@@ -1,0 +1,248 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		AAAAAAAAAAAAAAAAAAAAA200 /* SoXuatNhapApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAA100 /* SoXuatNhapApp.swift */; };
+		AAAAAAAAAAAAAAAAAAAAA201 /* AppStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAA101 /* AppStore.swift */; };
+		AAAAAAAAAAAAAAAAAAAAA202 /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAA102 /* Components.swift */; };
+		AAAAAAAAAAAAAAAAAAAAA203 /* CatalogViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAA103 /* CatalogViews.swift */; };
+		AAAAAAAAAAAAAAAAAAAAA204 /* StockViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAA104 /* StockViews.swift */; };
+		AAAAAAAAAAAAAAAAAAAAA205 /* TradeEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAA105 /* TradeEditor.swift */; };
+		AAAAAAAAAAAAAAAAAAAAA206 /* FinanceViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAA106 /* FinanceViews.swift */; };
+		AAAAAAAAAAAAAAAAAAAAA207 /* DashboardViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAA107 /* DashboardViews.swift */; };
+		AAAAAAAAAAAAAAAAAAAAA208 /* NotesViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAA108 /* NotesViews.swift */; };
+		AAAAAAAAAAAAAAAAAAAAA209 /* Backup.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAA109 /* Backup.swift */; };
+		AAAAAAAAAAAAAAAAAAAAA20A /* SettingsViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAA10A /* SettingsViews.swift */; };
+		AAAAAAAAAAAAAAAAAAAAAA12 /* TradeCore in Frameworks */ = {isa = PBXBuildFile; productRef = AAAAAAAAAAAAAAAAAAAAAA11 /* TradeCore */; };
+		AAAAAAAAAAAAAAAAAAAAAA14 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAAA13 /* Assets.xcassets */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		AAAAAAAAAAAAAAAAAAAAA100 /* SoXuatNhapApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoXuatNhapApp.swift; sourceTree = "<group>"; };
+		AAAAAAAAAAAAAAAAAAAAA101 /* AppStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStore.swift; sourceTree = "<group>"; };
+		AAAAAAAAAAAAAAAAAAAAA102 /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
+		AAAAAAAAAAAAAAAAAAAAA103 /* CatalogViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CatalogViews.swift; sourceTree = "<group>"; };
+		AAAAAAAAAAAAAAAAAAAAA104 /* StockViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StockViews.swift; sourceTree = "<group>"; };
+		AAAAAAAAAAAAAAAAAAAAA105 /* TradeEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TradeEditor.swift; sourceTree = "<group>"; };
+		AAAAAAAAAAAAAAAAAAAAA106 /* FinanceViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinanceViews.swift; sourceTree = "<group>"; };
+		AAAAAAAAAAAAAAAAAAAAA107 /* DashboardViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardViews.swift; sourceTree = "<group>"; };
+		AAAAAAAAAAAAAAAAAAAAA108 /* NotesViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotesViews.swift; sourceTree = "<group>"; };
+		AAAAAAAAAAAAAAAAAAAAA109 /* Backup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Backup.swift; sourceTree = "<group>"; };
+		AAAAAAAAAAAAAAAAAAAAA10A /* SettingsViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsViews.swift; sourceTree = "<group>"; };
+		AAAAAAAAAAAAAAAAAAAAAA13 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		AAAAAAAAAAAAAAAAAAAAAA15 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		AAAAAAAAAAAAAAAAAAAAAAA1 /* SoXuatNhap.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SoXuatNhap.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		AAAAAAAAAAAAAAAAAAAAAAA6 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (AAAAAAAAAAAAAAAAAAAAAA12 /* TradeCore in Frameworks */,);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		AAAAAAAAAAAAAAAAAAAAAAA4 = {
+			isa = PBXGroup;
+			children = (AAAAAAAAAAAAAAAAAAAAAAA2 /* App */, AAAAAAAAAAAAAAAAAAAAAAA3 /* Products */,);
+			sourceTree = "<group>";
+		};
+		AAAAAAAAAAAAAAAAAAAAAAA2 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				AAAAAAAAAAAAAAAAAAAAA100 /* SoXuatNhapApp.swift */,
+				AAAAAAAAAAAAAAAAAAAAA101 /* AppStore.swift */,
+				AAAAAAAAAAAAAAAAAAAAA102 /* Components.swift */,
+				AAAAAAAAAAAAAAAAAAAAA103 /* CatalogViews.swift */,
+				AAAAAAAAAAAAAAAAAAAAA104 /* StockViews.swift */,
+				AAAAAAAAAAAAAAAAAAAAA105 /* TradeEditor.swift */,
+				AAAAAAAAAAAAAAAAAAAAA106 /* FinanceViews.swift */,
+				AAAAAAAAAAAAAAAAAAAAA107 /* DashboardViews.swift */,
+				AAAAAAAAAAAAAAAAAAAAA108 /* NotesViews.swift */,
+				AAAAAAAAAAAAAAAAAAAAA109 /* Backup.swift */,
+				AAAAAAAAAAAAAAAAAAAAA10A /* SettingsViews.swift */,
+				AAAAAAAAAAAAAAAAAAAAAA13 /* Assets.xcassets */,
+				AAAAAAAAAAAAAAAAAAAAAA15 /* Info.plist */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		AAAAAAAAAAAAAAAAAAAAAAA3 /* Products */ = {
+			isa = PBXGroup;
+			children = (AAAAAAAAAAAAAAAAAAAAAAA1 /* SoXuatNhap.app */,);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		AAAAAAAAAAAAAAAAAAAAAAA8 /* SoXuatNhap */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AAAAAAAAAAAAAAAAAAAAAA16 /* Build configuration list for PBXNativeTarget "SoXuatNhap" */;
+			buildPhases = (AAAAAAAAAAAAAAAAAAAAAAA5 /* Sources */, AAAAAAAAAAAAAAAAAAAAAAA6 /* Frameworks */, AAAAAAAAAAAAAAAAAAAAAAA7 /* Resources */,);
+			buildRules = ();
+			dependencies = ();
+			name = SoXuatNhap;
+			packageProductDependencies = (AAAAAAAAAAAAAAAAAAAAAA11 /* TradeCore */,);
+			productName = SoXuatNhap;
+			productReference = AAAAAAAAAAAAAAAAAAAAAAA1 /* SoXuatNhap.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		AAAAAAAAAAAAAAAAAAAAAAA9 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = { AAAAAAAAAAAAAAAAAAAAAAA8 = { CreatedOnToolsVersion = 16.0; }; };
+			};
+			buildConfigurationList = AAAAAAAAAAAAAAAAAAAAAA17 /* Build configuration list for PBXProject "SoXuatNhap" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = vi;
+			hasScannedForEncodings = 0;
+			knownRegions = (vi, en, Base,);
+			mainGroup = AAAAAAAAAAAAAAAAAAAAAAA4;
+			packageReferences = (AAAAAAAAAAAAAAAAAAAAAA10 /* XCLocalSwiftPackageReference "." */,);
+			productRefGroup = AAAAAAAAAAAAAAAAAAAAAAA3 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (AAAAAAAAAAAAAAAAAAAAAAA8 /* SoXuatNhap */,);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		AAAAAAAAAAAAAAAAAAAAAAA7 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (AAAAAAAAAAAAAAAAAAAAAA14 /* Assets.xcassets in Resources */,);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		AAAAAAAAAAAAAAAAAAAAAAA5 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AAAAAAAAAAAAAAAAAAAAA200 /* SoXuatNhapApp.swift in Sources */,
+				AAAAAAAAAAAAAAAAAAAAA201 /* AppStore.swift in Sources */,
+				AAAAAAAAAAAAAAAAAAAAA202 /* Components.swift in Sources */,
+				AAAAAAAAAAAAAAAAAAAAA203 /* CatalogViews.swift in Sources */,
+				AAAAAAAAAAAAAAAAAAAAA204 /* StockViews.swift in Sources */,
+				AAAAAAAAAAAAAAAAAAAAA205 /* TradeEditor.swift in Sources */,
+				AAAAAAAAAAAAAAAAAAAAA206 /* FinanceViews.swift in Sources */,
+				AAAAAAAAAAAAAAAAAAAAA207 /* DashboardViews.swift in Sources */,
+				AAAAAAAAAAAAAAAAAAAAA208 /* NotesViews.swift in Sources */,
+				AAAAAAAAAAAAAAAAAAAAA209 /* Backup.swift in Sources */,
+				AAAAAAAAAAAAAAAAAAAAA20A /* SettingsViews.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		AAAAAAAAAAAAAAAAAAAAAA18 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				ENABLE_TESTABILITY = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		AAAAAAAAAAAAAAAAAAAAAA19 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				DEAD_CODE_STRIPPING = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		AAAAAAAAAAAAAAAAAAAAAA1A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks",);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = vn.soxuatnhap.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		AAAAAAAAAAAAAAAAAAAAAA1B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks",);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = vn.soxuatnhap.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		AAAAAAAAAAAAAAAAAAAAAA16 /* Build configuration list for PBXNativeTarget "SoXuatNhap" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (AAAAAAAAAAAAAAAAAAAAAA1A /* Debug */, AAAAAAAAAAAAAAAAAAAAAA1B /* Release */,);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AAAAAAAAAAAAAAAAAAAAAA17 /* Build configuration list for PBXProject "SoXuatNhap" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (AAAAAAAAAAAAAAAAAAAAAA18 /* Debug */, AAAAAAAAAAAAAAAAAAAAAA19 /* Release */,);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		AAAAAAAAAAAAAAAAAAAAAA10 /* XCLocalSwiftPackageReference "." */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ".";
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		AAAAAAAAAAAAAAAAAAAAAA11 /* TradeCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = AAAAAAAAAAAAAAAAAAAAAA10 /* XCLocalSwiftPackageReference "." */;
+			productName = TradeCore;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = AAAAAAAAAAAAAAAAAAAAAAA9 /* Project object */;
+}

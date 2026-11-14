@@ -1,0 +1,42 @@
+name: Build IPA for USB
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Build for physical iPhone
+        run: |
+          xcodebuild -version
+          xcodebuild -project SoXuatNhap.xcodeproj -scheme SoXuatNhap \
+            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/soxnk-build" CODE_SIGNING_ALLOWED=NO build
+
+      - name: Package unsigned IPA
+        run: |
+          app="$RUNNER_TEMP/soxnk-build/Build/Products/Release-iphoneos/SoXuatNhap.app"
+          test -x "$app/SoXuatNhap"
+          xcrun lipo -verify_arch arm64 "$app/SoXuatNhap"
+          staging="$(mktemp -d)"
+          mkdir "$staging/Payload"
+          ditto "$app" "$staging/Payload/SoXuatNhap.app"
+          ditto -c -k --keepParent "$staging/Payload" "$RUNNER_TEMP/SoXuatNhap.ipa"
+          unzip -tq "$RUNNER_TEMP/SoXuatNhap.ipa"
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v7
+        with:
+          name: SoXuatNhap-USB
+          path: ${{ runner.temp }}/SoXuatNhap.ipa
+          if-no-files-found: error
+          retention-days: 7

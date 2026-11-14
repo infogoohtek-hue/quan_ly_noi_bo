@@ -1,0 +1,135 @@
+
+import Foundation
+
+public struct LineInput: Identifiable, Equatable, Sendable {
+    public var id: UUID
+    public var productID: UUID
+    public var unitID: UUID
+    public var quantity: Int
+    public var unitPrice: Decimal
+
+    public init(id: UUID = UUID(), productID: UUID, unitID: UUID, quantity: Int, unitPrice: Decimal) {
+        self.id = id
+        self.productID = productID
+        self.unitID = unitID
+        self.quantity = quantity
+        self.unitPrice = unitPrice
+    }
+}
+
+public struct LineQuantity: Equatable, Sendable {
+    public let lineID: UUID
+    public let quantity: Int
+
+    public init(lineID: UUID, quantity: Int) {
+        self.lineID = lineID
+        self.quantity = quantity
+    }
+}
+
+public struct TradeLine: Codable, Identifiable, Equatable, Sendable {
+    public let id: UUID
+    public let productID: UUID
+    public let productName: String
+    public let productCode: String
+    public let baseUnitName: String
+    public let unitID: UUID
+    public let unitName: String
+    public let factor: Int
+    public let quantity: Int
+    public let unitPrice: Decimal
+    public let amount: Decimal
+    public var baseQuantity: Int { quantity * factor }
+}
+
+public struct TradeOrder: Codable, Identifiable, Equatable, Sendable {
+    public let id: UUID
+    public let number: String
+    public let side: TradeSide
+    public let partnerID: UUID
+    public let partnerName: String
+    public let currency: String
+    public let rate: Decimal
+    public let memo: String
+    public let lines: [TradeLine]
+    public let createdAt: Date
+    public let updatedAt: Date
+    public var cancellation: Cancellation?
+    public var total: Decimal { lines.reduce(0) { $0 + $1.amount } }
+}
+
+struct LotKey: Codable, Hashable, Sendable {
+    let lineID: UUID
+    let index: Int
+}
+
+struct CostSlice: Codable, Equatable, Sendable {
+    let lot: LotKey
+    let receiptLineID: UUID
+    let quantity: Int
+    let cost: Decimal
+}
+
+public struct StockLine: Codable, Identifiable, Equatable, Sendable {
+    public let id: UUID
+    public let terms: TradeLine
+    public let quantity: Int
+    public let amount: Decimal
+    public let orderLineID: UUID?
+    public let originalLineID: UUID?
+    let slices: [CostSlice]
+
+    public var cost: Decimal {
+        slices.isEmpty ? amount : slices.reduce(0) { $0 + $1.cost }
+    }
+}
+
+public struct StockDocument: Codable, Identifiable, Equatable, Sendable {
+    public let id: UUID
+    public let sequence: Int
+    public let number: String
+    public let kind: StockKind
+    public let partnerID: UUID
+    public let partnerName: String
+    public let currency: String
+    public let rate: Decimal
+    public let memo: String
+    public let lines: [StockLine]
+    public let orderID: UUID?
+    public let originalID: UUID?
+    public let postedAt: Date
+    public var cancellation: Cancellation?
+
+    public var total: Decimal { lines.reduce(0) { $0 + $1.amount } }
+    public var cost: Decimal { lines.reduce(0) { $0 + $1.cost } }
+}
+
+public struct CashDocument: Codable, Identifiable, Equatable, Sendable {
+    public let id: UUID
+    public let number: String
+    public let kind: CashKind
+    public let partnerID: UUID?
+    public let partnerName: String?
+    public let fundID: UUID
+    public let fundName: String
+    public let amount: Decimal
+    public let memo: String
+    public let date: Date
+    public var cancellation: Cancellation?
+}
+
+public struct PriceSuggestion: Equatable, Sendable {
+    public let amount: Decimal
+    public let source: String
+}
+
+public struct PeriodReport: Equatable, Sendable {
+    public var revenue: Decimal = 0
+    public var cost: Decimal = 0
+    public var operatingIn: Decimal = 0
+    public var operatingOut: Decimal = 0
+    public var cashIn: Decimal = 0
+    public var cashOut: Decimal = 0
+    public var grossProfit: Decimal { revenue - cost }
+    public var operatingResult: Decimal { grossProfit + operatingIn - operatingOut }
+}
