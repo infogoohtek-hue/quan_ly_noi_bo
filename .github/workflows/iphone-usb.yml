@@ -26,7 +26,7 @@ jobs:
         run: |
           app="$RUNNER_TEMP/soxnk-build/Build/Products/Release-iphoneos/SoXuatNhap.app"
           test -x "$app/SoXuatNhap"
-          xcrun lipo -verify_arch arm64 "$app/SoXuatNhap"
+          xcrun lipo "$app/SoXuatNhap" -verify_arch arm64
           staging="$(mktemp -d)"
           mkdir "$staging/Payload"
           ditto "$app" "$staging/Payload/SoXuatNhap.app"
