@@ -6,6 +6,7 @@ public struct Ledger: Codable, Equatable, Sendable {
     public internal(set) var partners: [Partner] = []
     public internal(set) var funds: [Fund] = []
     public internal(set) var orders: [TradeOrder] = []
+    public internal(set) var invoices: [TradeInvoice] = []
     public internal(set) var stock: [StockDocument] = []
     public internal(set) var cash: [CashDocument] = []
     public internal(set) var notes: [WorkNote] = []
@@ -13,6 +14,24 @@ public struct Ledger: Codable, Equatable, Sendable {
     public internal(set) var actor = "Chủ cửa hàng"
 
     public init() {}
+
+    private enum CodingKeys: String, CodingKey {
+        case products, partners, funds, orders, invoices, stock, cash, notes, audit, actor
+    }
+
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        products = try values.decode([Product].self, forKey: .products)
+        partners = try values.decode([Partner].self, forKey: .partners)
+        funds = try values.decode([Fund].self, forKey: .funds)
+        orders = try values.decode([TradeOrder].self, forKey: .orders)
+        invoices = try values.decodeIfPresent([TradeInvoice].self, forKey: .invoices) ?? []
+        stock = try values.decode([StockDocument].self, forKey: .stock)
+        cash = try values.decode([CashDocument].self, forKey: .cash)
+        notes = try values.decode([WorkNote].self, forKey: .notes)
+        audit = try values.decode([AuditEntry].self, forKey: .audit)
+        actor = try values.decode(String.self, forKey: .actor)
+    }
 
     mutating func log(_ action: String, _ subject: String, at: Date, reason: String = "") {
         audit.append(AuditEntry(at: at, actor: actor, action: action, subject: subject, reason: reason))
@@ -66,21 +85,21 @@ public struct Ledger: Codable, Equatable, Sendable {
                 throw BusinessError("Chọn mặt hàng đang hoạt động và đúng quy cách.")
             }
             try require(input.quantity > 0 && input.quantity <= BusinessFormat.maxQuantity / unit.factor, "Số lượng quy đổi của \(product.name) phải từ 1 đến 100 triệu.")
-            try require(!input.unitPrice.isNaN && input.unitPrice >= 0 && input.unitPrice <= BusinessFormat.maxPrice, "Đơn giá của \(product.name) vượt giới hạn hoặc nhỏ hơn 0.")
-            let amount = BusinessFormat.roundVND(input.unitPrice * Decimal(input.quantity) * rate)
-            try require(!amount.isNaN && amount <= BusinessFormat.maxLineAmount, "Thành tiền VND của \(product.name) vượt giới hạn.")
+            let amount = try BusinessFormat.lineAmount(price: input.unitPrice, quantity: input.quantity, rate: rate, productName: product.name)
             return TradeLine(
-                id: input.id, productID: product.id, productName: product.name, productCode: product.code,
+                id: input.id, productID: product.id, productName: product.name,
+                translatedProductName: product.translatedName, productCode: product.code,
                 baseUnitName: product.baseUnit.name, unitID: unit.id, unitName: unit.name, factor: unit.factor,
                 quantity: input.quantity, unitPrice: input.unitPrice, amount: amount
             )
         }
     }
 
-    public func matchingProducts(_ query: String) -> [Product] {
+    public func matchingProducts(_ query: String, includingArchived: Bool = false) -> [Product] {
         let search = BusinessFormat.searchKey(query)
         return products.filter {
-            $0.archivedAt == nil && (search.isEmpty || BusinessFormat.searchKey($0.name).contains(search) || BusinessFormat.searchKey($0.code).contains(search))
+            (includingArchived || $0.archivedAt == nil) &&
+                (search.isEmpty || BusinessFormat.searchKey($0.displayName).contains(search) || BusinessFormat.searchKey($0.code).contains(search))
         }
     }
 

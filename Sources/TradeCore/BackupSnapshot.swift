@@ -2,7 +2,7 @@
 import Foundation
 
 public struct LedgerSnapshot: Codable, Sendable {
-    public static let currentVersion = 1
+    public static let currentVersion = 2
     public let version: Int
     public let exportedAt: Date
     public let ledger: Ledger
@@ -16,7 +16,7 @@ public struct LedgerSnapshot: Codable, Sendable {
     public static func read(_ data: Data) throws -> Self {
         let decoder = JSONDecoder()
         let version = try decoder.decode(Version.self, from: data).version
-        try require(version == currentVersion, "Phiên bản dữ liệu này cần một phiên bản ứng dụng tương thích.")
+        try require(version == 1 || version == currentVersion, "Phiên bản dữ liệu này cần một phiên bản ứng dụng tương thích.")
         let snapshot = try decoder.decode(Self.self, from: data)
         try snapshot.ledger.validateStorage()
         return snapshot
@@ -34,6 +34,7 @@ extension Ledger {
             Set(partners.map(\.id)).count == partners.count &&
             Set(funds.map(\.id)).count == funds.count &&
             Set(orders.map(\.id)).count == orders.count &&
+            Set(invoices.map(\.id)).count == invoices.count &&
             Set(stock.map(\.id)).count == stock.count &&
             Set(cash.map(\.id)).count == cash.count &&
             Set(notes.map(\.id)).count == notes.count &&
@@ -42,11 +43,13 @@ extension Ledger {
         )
 
         let productsByID = Set(products.map(\.id))
-        let partnersByID = Set(partners.map(\.id))
+        let partnerSides = Dictionary(uniqueKeysWithValues: partners.map { ($0.id, $0.side) })
+        let partnersByID = Set(partnerSides.keys)
         let fundsByID = Set(funds.map(\.id))
         let ordersByID = Set(orders.map(\.id))
         var knownStock = Set<UUID>()
         var stockLines = Set<UUID>()
+        var convertedPurchases = Set<UUID>()
 
         for product in products {
             try require(product.baseUnit.factor == 1 && product.packages.allSatisfy { (2...1_000_000).contains($0.factor) },
@@ -61,12 +64,27 @@ extension Ledger {
                 try validate(line, quantity: line.quantity, amount: line.amount, products: productsByID)
             }
         }
+        let purchases = try validateInvoices(products: productsByID, partnerSides: partnerSides, converted: &convertedPurchases)
         for (index, document) in stock.enumerated() {
             try require(document.sequence == index + 1 && partnersByID.contains(document.partnerID) && !document.lines.isEmpty,
                         "Thứ tự hoặc đối tác của phiếu kho không hợp lệ.")
             try require(document.orderID.map { ordersByID.contains($0) } ?? true, "Thiếu đơn hàng tham chiếu.")
             try require(document.originalID.map { knownStock.contains($0) } ?? true, "Thiếu phiếu kho tham chiếu.")
             _ = try currencyAndRate(document.currency, document.rate)
+            if let purchaseID = document.purchaseInvoiceID {
+                guard let purchase = purchases[purchaseID], document.kind == .receive,
+                      document.orderID == nil, document.originalID == nil,
+                      document.partnerID == purchase.partnerID, document.partnerName == purchase.partnerName,
+                      document.currency == purchase.currency, document.rate == purchase.rate,
+                      document.lines.map(\.terms) == purchase.lines,
+                      document.lines.allSatisfy({
+                          $0.quantity == $0.terms.quantity && $0.amount == $0.terms.amount &&
+                          $0.orderLineID == nil && $0.originalLineID == nil
+                      }) else {
+                    throw BusinessError("Phiếu nhập kho không khớp hóa đơn mua tham chiếu.")
+                }
+                if document.cancellation == nil { try validateConversion(purchase, in: &convertedPurchases) }
+            }
             for line in document.lines {
                 try require(stockLines.insert(line.id).inserted, "Trùng mã dòng phiếu kho.")
                 try validate(line.terms, quantity: line.quantity, amount: line.amount, products: productsByID)
@@ -92,6 +110,50 @@ extension Ledger {
                         "Dữ liệu có phiếu thu chi không hợp lệ.")
         }
         _ = try inventory()
+    }
+
+    private func validateInvoices(
+        products: Set<UUID>, partnerSides: [UUID: TradeSide], converted: inout Set<UUID>
+    ) throws -> [UUID: TradeInvoice] {
+        var purchases: [UUID: TradeInvoice] = [:]
+        for invoice in invoices {
+            if let partnerID = invoice.partnerID {
+                try require(partnerSides[partnerID] == invoice.side && invoice.partnerName?.isEmpty == false,
+                            "Dữ liệu hóa đơn có đối tác không hợp lệ.")
+            } else {
+                try require(invoice.side == .sale && invoice.partnerName == nil, "Hóa đơn mua thiếu nhà cung cấp.")
+            }
+            let currency = try currencyAndRate(invoice.currency, invoice.rate)
+            try require(currency == invoice.currency && (1...200).contains(invoice.lines.count) &&
+                        Set(invoice.lines.map(\.id)).count == invoice.lines.count,
+                        "Dữ liệu hóa đơn có tiền tệ hoặc dòng hàng không hợp lệ.")
+            for line in invoice.lines {
+                try validate(line, quantity: line.quantity, amount: line.amount, products: products)
+            }
+
+            if let purchaseID = invoice.purchaseInvoiceID {
+                guard let purchase = purchases[purchaseID], purchase.lines.count == invoice.lines.count else {
+                    throw BusinessError("Hóa đơn bán thiếu hoặc không khớp hóa đơn mua tham chiếu.")
+                }
+                for (original, sold) in zip(purchase.lines, invoice.lines) {
+                    let expected = try original.repriced(at: sold.unitPrice, rate: invoice.rate)
+                    try require(sold == expected, "Dòng hàng bán không khớp hóa đơn mua hoặc tỷ giá bán.")
+                }
+                if invoice.cancellation == nil { try validateConversion(purchase, in: &converted) }
+            } else {
+                for line in invoice.lines {
+                    let expected = try line.repriced(at: line.unitPrice, rate: invoice.rate)
+                    try require(line.amount == expected.amount, "Thành tiền không khớp đơn giá hoặc tỷ giá mua.")
+                }
+                purchases[invoice.id] = invoice
+            }
+        }
+        return purchases
+    }
+
+    private func validateConversion(_ purchase: TradeInvoice, in converted: inout Set<UUID>) throws {
+        try require(purchase.cancellation == nil && converted.insert(purchase.id).inserted,
+                    "Hóa đơn mua đã hủy hoặc có nhiều chứng từ liên quan còn hiệu lực.")
     }
 
     private func validate(_ terms: TradeLine, quantity: Int, amount: Decimal, products: Set<UUID>) throws {

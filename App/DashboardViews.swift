@@ -189,7 +189,7 @@ struct ReportsView: View {
             } header: {
                 Text("Mua bán")
             } footer: {
-                Text("Ghi nhận doanh thu theo ngày xuất kho. Phiếu khách trả hàng giảm doanh thu và hoàn lại giá vốn gốc. Giá vốn được tính theo FIFO.")
+                Text("Doanh thu ghi theo ngày xuất kho hoặc lập hóa đơn bán. Phiếu xuất dùng giá vốn FIFO, hóa đơn bán dùng giá vốn từ hóa đơn mua. Phiếu khách trả hàng giảm doanh thu và hoàn lại giá vốn gốc.")
             }
             Section {
                 amount("Thu vận hành", report.operatingIn)

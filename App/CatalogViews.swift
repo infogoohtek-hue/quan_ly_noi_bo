@@ -61,23 +61,20 @@ struct CatalogView: View {
     }
 
     private var productsSection: some View {
-        let key = BusinessFormat.searchKey(search)
-        let products = store.ledger.products.filter {
-            (showArchived || $0.archivedAt == nil) &&
-            (key.isEmpty || BusinessFormat.searchKey($0.name).contains(key) || BusinessFormat.searchKey($0.code).contains(key))
-        }.sorted { $0.name.localizedCompare($1.name) == .orderedAscending }
+        let products = store.ledger.matchingProducts(search, includingArchived: showArchived)
+            .sorted { $0.name.localizedCompare($1.name) == .orderedAscending }
         let inventory = store.ledger.stockLevels()
         return Section("Hàng hóa") {
             if products.isEmpty {
                 EmptyState(title: search.isEmpty ? "Chưa có hàng hóa" : "Không tìm thấy hàng hóa",
-                           icon: "shippingbox", detail: search.isEmpty ? "Tạo mặt hàng để lập đơn và nhập xuất kho." : "Thử tên hoặc mã hàng khác.",
+                           icon: "shippingbox", detail: search.isEmpty ? "Tạo mặt hàng để lập hóa đơn và chứng từ kho." : "Thử tên hoặc mã hàng khác.",
                            actionTitle: search.isEmpty ? "Thêm hàng hóa" : nil, action: { add() })
             }
             ForEach(products) { product in
                 NavigationLink {
                     ProductDetail(id: product.id)
                 } label: {
-                    EntryRow(title: product.name, subtitle: product.archivedAt == nil ? product.code : product.code + " · Đã ngừng sử dụng",
+                    EntryRow(title: product.displayName, subtitle: product.archivedAt == nil ? product.code : product.code + " · Đã ngừng sử dụng",
                              value: Theme.count(inventory[product.id]?.quantity ?? 0, unit: product.baseUnit.name), icon: "shippingbox")
                 }
             }
@@ -129,6 +126,9 @@ struct ProductDetail: View {
             List {
                 Section("Thông tin hàng") {
                     LabeledContent("Mã hàng", value: product.code)
+                    if let name = product.translatedName {
+                        LabeledContent("Tên ngoại ngữ", value: name)
+                    }
                     LabeledContent("Đơn vị cơ sở", value: product.baseUnit.name)
                     LabeledContent("Tồn thực tế", value: stock(for: product))
                     LabeledContent("Chờ nhập", value: Theme.count(store.ledger.expectedQuantities(for: .purchase)[id] ?? 0, unit: product.baseUnit.name))
@@ -215,14 +215,18 @@ struct ProductEditor: View {
 
     var body: some View {
         let exists = store.ledger.products.contains { $0.id == product.id }
-        let used = store.ledger.orders.contains { $0.lines.contains { $0.productID == product.id } }
-            || store.ledger.stock.contains { $0.lines.contains { $0.terms.productID == product.id } }
+        let used = store.ledger.hasTradeHistory(for: product.id)
         EditorScreen(exists ? "Sửa hàng hóa" : "Thêm hàng hóa", save: save, onSaved: { onSaved(product.id) }) {
             Section("Thông tin hàng") {
                 TextField("Mã hàng", text: $product.code)
                     .textInputAutocapitalization(.characters)
                     .autocorrectionDisabled()
-                TextField("Tên hàng", text: $product.name)
+                TextField("Tên tiếng Việt", text: $product.name)
+                TextField("Tên ngoại ngữ (tùy chọn)", text: Binding(
+                    get: { product.translatedName ?? "" },
+                    set: { product.translatedName = $0 }
+                ))
+                .autocorrectionDisabled()
                 TextField("Đơn vị cơ sở, ví dụ Cái", text: $product.baseUnit.name)
                     .disabled(used)
             }
@@ -334,6 +338,18 @@ struct PartnerDetail: View {
                     if !partner.contact.isEmpty { LabeledContent("Liên hệ", value: partner.contact) }
                     if partner.side == .sale { LabeledContent("Nhóm khách hàng", value: partner.tier.label) }
                     LabeledContent(debtLabel(partner.side, debt: debt), value: Theme.money(abs(debt)))
+                }
+                let invoices = store.ledger.invoices.reversed().filter { $0.partnerID == id }
+                if !invoices.isEmpty {
+                    Section("Hóa đơn") {
+                        ForEach(invoices) { invoice in
+                            NavigationLink {
+                                InvoiceDetail(id: invoice.id)
+                            } label: {
+                                InvoiceRow(invoice: invoice)
+                            }
+                        }
+                    }
                 }
                 Section("Phiếu kho") {
                     ForEach(store.ledger.stock.reversed().filter { $0.partnerID == id }) { document in

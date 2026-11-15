@@ -88,6 +88,15 @@ extension Ledger {
                 result.cost -= document.cost
             }
         }
+        let purchases = Dictionary(uniqueKeysWithValues: invoices.lazy
+            .filter { $0.side == .purchase && $0.cancellation == nil }
+            .map { ($0.id, $0) })
+        for invoice in invoices where invoice.cancellation == nil && start <= invoice.postedAt && invoice.postedAt < end {
+            if let purchaseID = invoice.purchaseInvoiceID, let purchase = purchases[purchaseID] {
+                result.revenue += invoice.total
+                result.cost += purchase.total
+            }
+        }
         for document in cash where document.cancellation == nil && start <= document.date && document.date < end {
             if document.kind.isInflow { result.cashIn += document.amount }
             else { result.cashOut += document.amount }

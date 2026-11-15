@@ -3,24 +3,38 @@ import SwiftUI
 import TradeCore
 
 enum TradeEntry: String, Identifiable {
-    case buyOrder, sellOrder, receive, ship
+    case buyOrder, sellOrder, purchaseInvoice, receive, ship
     var id: Self { self }
-    var isOrder: Bool { self == .buyOrder || self == .sellOrder }
-    var side: TradeSide { self == .buyOrder || self == .receive ? .purchase : .sale }
+
+    var side: TradeSide {
+        switch self {
+        case .buyOrder, .purchaseInvoice, .receive: .purchase
+        case .sellOrder, .ship: .sale
+        }
+    }
 
     var title: String {
         switch self {
         case .buyOrder: "Đơn đặt mua"
         case .sellOrder: "Đơn đặt bán"
+        case .purchaseInvoice: "Hóa đơn mua"
         case .receive: "Phiếu nhập kho"
         case .ship: "Phiếu xuất kho"
+        }
+    }
+
+    var commitTitle: String {
+        switch self {
+        case .buyOrder, .sellOrder: "Lưu đơn"
+        case .purchaseInvoice: "Lưu hóa đơn"
+        case .receive, .ship: "Chốt phiếu"
         }
     }
 }
 
 struct StockView: View {
     private enum Grouping: String, CaseIterable, Identifiable {
-        case orders = "Đơn hàng", movements = "Phiếu kho", inventory = "Tồn kho"
+        case orders = "Đơn hàng", invoices = "Hóa đơn", movements = "Phiếu kho", inventory = "Tồn kho"
         var id: Self { self }
     }
 
@@ -43,6 +57,7 @@ struct StockView: View {
 
             switch grouping {
             case .orders: orders
+            case .invoices: invoices
             case .movements: movements
             case .inventory: inventory
             }
@@ -65,6 +80,8 @@ struct StockView: View {
                     Button("Đơn đặt mua", systemImage: "cart") { start(.buyOrder) }
                     Button("Đơn đặt bán", systemImage: "bag") { start(.sellOrder) }
                     Divider()
+                    Button("Hóa đơn mua", systemImage: "doc.text") { start(.purchaseInvoice) }
+                    Divider()
                     Button("Phiếu nhập kho", systemImage: "tray.and.arrow.down") { start(.receive) }
                     Button("Phiếu xuất kho", systemImage: "tray.and.arrow.up") { start(.ship) }
                 }
@@ -76,7 +93,7 @@ struct StockView: View {
     private var orders: some View {
         let items = store.ledger.orders.reversed().filter { order in
             (side == nil || order.side == side) &&
-            matches([order.number, order.partnerName] + order.lines.map(\.productName))
+            matches([order.number, order.partnerName] + order.lines.map(\.displayName))
         }
         return Section {
             if items.isEmpty {
@@ -94,10 +111,31 @@ struct StockView: View {
         }
     }
 
+    private var invoices: some View {
+        let items = store.ledger.invoices.reversed().filter { invoice in
+            (side == nil || invoice.side == side) &&
+            matches([invoice.number, invoice.partnerName ?? ""] + invoice.lines.flatMap { [$0.displayName, $0.productCode] })
+        }
+        return Section {
+            if items.isEmpty {
+                EmptyState(title: query.isEmpty ? "Chưa có hóa đơn" : "Không tìm thấy hóa đơn", icon: "doc.text",
+                           detail: query.isEmpty ? "Từ hóa đơn mua, bạn có thể lập phiếu nhập kho hoặc hóa đơn bán." : "Thử tìm theo số hóa đơn, đối tác hoặc tên hàng.",
+                           actionTitle: query.isEmpty ? "Lập hóa đơn mua" : nil, action: { start(.purchaseInvoice) })
+            }
+            ForEach(items) { invoice in
+                NavigationLink {
+                    InvoiceDetail(id: invoice.id)
+                } label: {
+                    InvoiceRow(invoice: invoice)
+                }
+            }
+        }
+    }
+
     private var movements: some View {
         let items = store.ledger.stock.reversed().filter { document in
             (side == nil || document.kind.side == side) &&
-            matches([document.number, document.partnerName] + document.lines.map(\.terms.productName))
+            matches([document.number, document.partnerName] + document.lines.map(\.terms.displayName))
         }
         return Section {
             if items.isEmpty {
@@ -133,7 +171,7 @@ struct StockView: View {
                 NavigationLink {
                     ProductDetail(id: product.id)
                 } label: {
-                    EntryRow(title: product.name,
+                    EntryRow(title: product.displayName,
                              subtitle: "Chờ nhập \(incoming.formatted()) · Chờ giao \(outgoing.formatted()) · Giữ \(held.formatted())",
                              value: Theme.count(onHand, unit: product.baseUnit.name),
                              icon: "shippingbox")
@@ -148,7 +186,11 @@ struct StockView: View {
     }
 
     private func start(_ type: TradeEntry) {
-        grouping = type.isOrder ? .orders : .movements
+        switch type {
+        case .buyOrder, .sellOrder: grouping = .orders
+        case .purchaseInvoice: grouping = .invoices
+        case .receive, .ship: grouping = .movements
+        }
         side = nil
         query = ""
         entry = type
@@ -179,7 +221,7 @@ struct OrderDetail: View {
                     ForEach(order.lines) { line in
                         let left = store.ledger.remaining(on: order, line: line)
                         let status = order.cancellation == nil ? "Còn \(left) \(line.unitName)" : "Đã thực hiện \(line.quantity - left) \(line.unitName)"
-                        EntryRow(title: line.productName,
+                        EntryRow(title: line.displayName,
                                  subtitle: "\(line.quantity) \(line.unitName) × \(BusinessFormat.decimalInput(line.unitPrice)) \(order.currency)\n\(status)",
                                  value: Theme.money(line.amount))
                     }
@@ -256,13 +298,17 @@ struct StockDetail: View {
                 Section("Hàng hóa") {
                     ForEach(document.lines) { line in
                         let terms = line.terms
-                        EntryRow(title: terms.productName,
+                        EntryRow(title: terms.displayName,
                                  subtitle: "\(line.quantity) \(terms.unitName) × \(BusinessFormat.decimalInput(terms.unitPrice)) \(document.currency)",
                                  value: Theme.money(line.amount))
                     }
                 }
 
                 Section("Chứng từ liên quan") {
+                    if let purchaseID = document.purchaseInvoiceID,
+                       let purchase = store.ledger.invoices.first(where: { $0.id == purchaseID }) {
+                        NavigationLink("Hóa đơn mua \(purchase.number)") { InvoiceDetail(id: purchaseID) }
+                    }
                     if let orderID = document.orderID,
                        let order = store.ledger.orders.first(where: { $0.id == orderID }) {
                         NavigationLink(order.number) { OrderDetail(id: orderID) }
@@ -280,7 +326,8 @@ struct StockDetail: View {
                                      value: Theme.money(returned.total))
                         }
                     }
-                    if document.orderID == nil && document.originalID == nil && !store.ledger.stock.contains(where: { $0.originalID == id }) {
+                    if document.orderID == nil && document.originalID == nil && document.purchaseInvoiceID == nil &&
+                        !store.ledger.stock.contains(where: { $0.originalID == id }) {
                         Text("Chưa có chứng từ liên quan").foregroundStyle(.secondary)
                     }
                 }

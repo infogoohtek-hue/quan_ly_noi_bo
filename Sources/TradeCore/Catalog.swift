@@ -6,6 +6,8 @@ extension Ledger {
         var product = input
         product.code = BusinessFormat.cleaned(input.code)
         product.name = BusinessFormat.cleaned(input.name)
+        let translatedName = BusinessFormat.cleaned(input.translatedName ?? "")
+        product.translatedName = translatedName.isEmpty ? nil : translatedName
         product.baseUnit.name = BusinessFormat.cleaned(input.baseUnit.name)
         product.baseUnit.factor = 1
         product.packages = input.packages.map {
@@ -34,9 +36,7 @@ extension Ledger {
         if let index = products.firstIndex(where: { $0.id == product.id }) {
             let old = products[index]
             try require(old.archivedAt == nil, "Mặt hàng đã ngừng sử dụng.")
-            let used = orders.contains { $0.lines.contains { $0.productID == product.id } }
-                || stock.contains { $0.lines.contains { $0.terms.productID == product.id } }
-            if used {
+            if hasTradeHistory(for: product.id) {
                 try require(old.baseUnit == product.baseUnit, "Đơn vị cơ sở của hàng đã phát sinh chứng từ phải được giữ nguyên.")
             }
             product.archivedAt = nil
@@ -47,6 +47,12 @@ extension Ledger {
             products.append(product)
             log("Tạo hàng hóa", product.code + " · " + product.name, at: at)
         }
+    }
+
+    public func hasTradeHistory(for productID: UUID) -> Bool {
+        orders.contains { $0.lines.contains { $0.productID == productID } }
+            || stock.contains { $0.lines.contains { $0.terms.productID == productID } }
+            || invoices.contains { $0.lines.contains { $0.productID == productID } }
     }
 
     public mutating func savePartner(_ input: Partner, at: Date = .now) throws {

@@ -184,7 +184,7 @@ final class LedgerTests: XCTestCase {
         XCTAssertEqual(roundTrip.ledger, data.ledger)
         XCTAssertEqual(roundTrip.ledger.stock.first?.total, 149_016)
         XCTAssertNil(BusinessFormat.parseDecimal("1,2.3"))
-        XCTAssertThrowsError(try LedgerSnapshot.read(Data(#"{"version":2}"#.utf8)))
+        XCTAssertThrowsError(try LedgerSnapshot.read(Data(#"{"version":3}"#.utf8)))
     }
 
     func testRoundingAcrossPartialReceiptsPreservesTheOrderTotal() throws {
@@ -200,6 +200,111 @@ final class LedgerTests: XCTestCase {
         XCTAssertEqual(order.total, 2)
         XCTAssertEqual(data.ledger.stock.reduce(0) { $0 + $1.total }, order.total)
         XCTAssertEqual(data.ledger.stockLevels()[data.product.id]?.cost, order.total)
+    }
+
+    func testReceiptFromPurchaseInvoiceCopiesBilingualTermsAndPostsOnce() throws {
+        var data = try fixture()
+        var product = data.product
+        product.translatedName = "  Diàn dēng  "
+        try data.ledger.saveProduct(product, at: date)
+        XCTAssertEqual(data.ledger.matchingProducts("dian deng").first?.displayName, "Đèn điện / Diàn dēng")
+        XCTAssertEqual(data.ledger.matchingProducts("den dien").first?.id, product.id)
+        XCTAssertEqual(data.ledger.matchingProducts("d01").first?.id, product.id)
+
+        try data.ledger.postPurchaseInvoice(supplierID: data.supplier.id, currency: "usd", rate: 24_500,
+                                            lines: [data.pack(quantity: 2, price: 12.5)], memo: "Nhận hàng", at: date)
+        let purchase = try XCTUnwrap(data.ledger.invoices.first)
+        let line = try XCTUnwrap(purchase.lines.first)
+        XCTAssertEqual(purchase.totalInCurrency, 25)
+        XCTAssertEqual(purchase.total, 612_500)
+        XCTAssertEqual(data.ledger.stockLevels()[product.id]?.quantity, 0)
+        XCTAssertEqual(data.ledger.debt(for: data.supplier.id), 0)
+
+        product.translatedName = "Lamp"
+        product.packages[0].factor = 6
+        try data.ledger.saveProduct(product, at: date)
+        try data.ledger.postReceipt(fromPurchaseInvoice: purchase.id, at: date)
+
+        let receipt = try XCTUnwrap(data.ledger.stock.first)
+        XCTAssertEqual(receipt.purchaseInvoiceID, purchase.id)
+        XCTAssertEqual(receipt.lines.map(\.terms), purchase.lines)
+        XCTAssertEqual(receipt.lines.first?.terms.translatedProductName, "Diàn dēng")
+        XCTAssertEqual(receipt.rate, purchase.rate)
+        XCTAssertEqual(receipt.total, purchase.total)
+        XCTAssertEqual(data.ledger.stockLevels()[product.id]?.quantity, 24)
+        XCTAssertEqual(data.ledger.stockLevels()[product.id]?.cost, 612_500)
+        XCTAssertEqual(data.ledger.debt(for: data.supplier.id), 612_500)
+        XCTAssertEqual(data.ledger.report(from: date, until: date.addingTimeInterval(1)).grossProfit, 0)
+        XCTAssertThrowsError(try data.ledger.postReceipt(fromPurchaseInvoice: purchase.id, at: date))
+        XCTAssertThrowsError(try data.ledger.postSaleInvoice(from: purchase.id, currency: "USD", rate: 25_000,
+                                                            prices: [line.id: 20], memo: "", at: date))
+        XCTAssertThrowsError(try data.ledger.cancelInvoice(purchase.id, reason: "Nhập sai", at: date))
+
+        let backup = try JSONEncoder().encode(LedgerSnapshot(ledger: data.ledger))
+        XCTAssertEqual(try LedgerSnapshot.read(backup).ledger, data.ledger)
+        try data.ledger.cancelStock(receipt.id, reason: "Chưa nhận hàng", at: date)
+        XCTAssertTrue(data.ledger.canConvert(purchase))
+        XCTAssertEqual(data.ledger.stockLevels()[product.id]?.quantity, 0)
+        XCTAssertEqual(data.ledger.debt(for: data.supplier.id), 0)
+    }
+
+    func testDirectSaleUsesSeparateExchangeRateAndOnlyAffectsProfit() throws {
+        var data = try fixture()
+        try data.ledger.postPurchaseInvoice(supplierID: data.supplier.id, currency: "CNY", rate: 3_500,
+                                            lines: [data.pack(quantity: 2, price: 10), data.base(quantity: 3, price: 4.5)],
+                                            memo: "", at: date)
+        let purchase = try XCTUnwrap(data.ledger.invoices.first)
+        let saleDate = date.addingTimeInterval(86_400)
+        let end = saleDate.addingTimeInterval(1)
+        let beforeSale = data.ledger.report(from: date, until: end)
+        let prices: [UUID: Decimal] = [purchase.lines[0].id: 3.25, purchase.lines[1].id: 1.2]
+        XCTAssertThrowsError(try data.ledger.postSaleInvoice(from: purchase.id, currency: "USD", rate: 0,
+                                                            prices: prices, memo: "", at: saleDate))
+        XCTAssertThrowsError(try data.ledger.postSaleInvoice(from: purchase.id, currency: "USD", rate: 25_000,
+                                                            prices: [:], memo: "", at: saleDate))
+        XCTAssertTrue(data.ledger.canConvert(purchase))
+        try data.ledger.postSaleInvoice(from: purchase.id, currency: "USD", rate: 25_000,
+                                        prices: prices, memo: "", at: saleDate)
+
+        let sale = try XCTUnwrap(data.ledger.invoices.last)
+        XCTAssertEqual(sale.purchaseInvoiceID, purchase.id)
+        XCTAssertEqual(sale.lines.map(\.quantity), purchase.lines.map(\.quantity))
+        XCTAssertEqual(sale.total, 252_500)
+        XCTAssertEqual(data.ledger.report(from: date, until: saleDate), beforeSale)
+        let report = data.ledger.report(from: saleDate, until: end)
+        XCTAssertEqual(report.revenue, 252_500)
+        XCTAssertEqual(report.cost, 117_250)
+        XCTAssertEqual(report.grossProfit, 135_250)
+        XCTAssertEqual(report.cashIn, 0)
+        XCTAssertTrue(data.ledger.debts().isEmpty)
+        XCTAssertTrue(data.ledger.stock.isEmpty)
+        XCTAssertTrue(data.ledger.cash.isEmpty)
+        XCTAssertThrowsError(try data.ledger.postReceipt(fromPurchaseInvoice: purchase.id, at: saleDate))
+        XCTAssertThrowsError(try data.ledger.postSaleInvoice(from: purchase.id, currency: "USD", rate: 25_000,
+                                                            prices: prices, memo: "", at: saleDate))
+        XCTAssertThrowsError(try data.ledger.cancelInvoice(purchase.id, reason: "Nhập sai", at: saleDate))
+
+        let backup = try JSONEncoder().encode(LedgerSnapshot(ledger: data.ledger))
+        XCTAssertEqual(try LedgerSnapshot.read(backup).ledger, data.ledger)
+        try data.ledger.cancelInvoice(sale.id, reason: "Khách thôi mua", at: saleDate)
+        XCTAssertEqual(data.ledger.report(from: saleDate, until: end), beforeSale)
+        try data.ledger.postReceipt(fromPurchaseInvoice: purchase.id, at: saleDate)
+        try data.ledger.validateStorage()
+    }
+
+    func testSnapshotFromBeforeInvoicesStillLoads() throws {
+        var data = try fixture()
+        try data.ledger.postStock(side: .purchase, partnerID: data.supplier.id, currency: "VND", rate: 1,
+                                  lines: [data.base(quantity: 1, price: 100)], memo: "", at: date)
+        let encoded = try JSONEncoder().encode(LedgerSnapshot(ledger: data.ledger, exportedAt: date))
+        var legacy = try XCTUnwrap(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+        var ledger = try XCTUnwrap(legacy["ledger"] as? [String: Any])
+        ledger.removeValue(forKey: "invoices")
+        legacy["ledger"] = ledger
+        legacy["version"] = 1
+        let reopened = try LedgerSnapshot.read(JSONSerialization.data(withJSONObject: legacy))
+        XCTAssertEqual(reopened.ledger, data.ledger)
+        XCTAssertTrue(reopened.ledger.invoices.isEmpty)
     }
 
     private struct Fixture {

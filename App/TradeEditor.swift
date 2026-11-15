@@ -2,6 +2,49 @@
 import SwiftUI
 import TradeCore
 
+struct TradeCurrencyDraft {
+    var codeText: String
+    var rateText: String
+
+    init(code: String = "VND", rate: Decimal = 1) {
+        codeText = code
+        rateText = BusinessFormat.decimalInput(rate)
+    }
+
+    var code: String { BusinessFormat.cleaned(codeText).uppercased() }
+    var rate: Decimal? { code == "VND" ? 1 : BusinessFormat.parseDecimal(rateText) }
+}
+
+struct TradeCurrencyFields: View {
+    @Binding var currency: TradeCurrencyDraft
+    let clearPrices: () -> Void
+
+    var body: some View {
+        LabeledContent("Tiền tệ") {
+            TextField("Ví dụ USD", text: $currency.codeText)
+                .textInputAutocapitalization(.characters)
+                .autocorrectionDisabled()
+                .multilineTextAlignment(.trailing)
+                .accessibilityLabel("Mã tiền tệ")
+                .onChange(of: currency.code) { _, newCode in
+                    currency.rateText = newCode == "VND" ? "1" : ""
+                    clearPrices()
+                }
+        }
+        if currency.code == "VND" {
+            LabeledContent("Tỷ giá VND", value: "1")
+        } else {
+            HStack {
+                Text("1 \(currency.code.isEmpty ? "đơn vị" : currency.code) =")
+                TextField("Tỷ giá VND", text: $currency.rateText)
+                    .keyboardType(.decimalPad)
+                    .multilineTextAlignment(.trailing)
+                Text("VND").foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+
 private struct TradeLineDraft: Identifiable {
     var id = UUID()
     var product: Product?
@@ -21,7 +64,7 @@ private struct TradeLineDraft: Identifiable {
         price = BusinessFormat.decimalInput(line.unitPrice)
     }
 
-    var name: String { product?.name ?? oldTerms?.productName ?? "Chọn hàng hóa" }
+    var name: String { product?.displayName ?? oldTerms?.displayName ?? "Chọn hàng hóa" }
     var packageNames: [TradeCore.Unit] { product?.units ?? [] }
 }
 
@@ -30,8 +73,7 @@ struct TradeEditor: View {
     let order: TradeOrder?
     @EnvironmentObject private var store: AppStore
     @State private var partnerID: UUID?
-    @State private var currency: String
-    @State private var rate: String
+    @State private var currency: TradeCurrencyDraft
     @State private var memo: String
     @State private var addPartner = false
     @State private var lines: [TradeLineDraft]
@@ -40,47 +82,38 @@ struct TradeEditor: View {
         self.entry = entry
         self.order = order
         _partnerID = State(initialValue: order?.partnerID)
-        _currency = State(initialValue: order?.currency ?? "VND")
-        _rate = State(initialValue: order.map { BusinessFormat.decimalInput($0.rate) } ?? "1")
+        _currency = State(initialValue: TradeCurrencyDraft(code: order?.currency ?? "VND", rate: order?.rate ?? 1))
         _memo = State(initialValue: order?.memo ?? "")
         _lines = State(initialValue: order?.lines.map { TradeLineDraft(line: $0, catalog: catalog) } ?? [TradeLineDraft()])
     }
 
     var body: some View {
         let partners = store.ledger.partners.filter { $0.side == entry.side && $0.archivedAt == nil }
-        EditorScreen(entry.title, commitTitle: entry.isOrder ? "Lưu đơn" : "Chốt phiếu", save: save) {
+        let totals = estimatedTotals
+        EditorScreen(entry.title, commitTitle: entry.commitTitle, save: save) {
             Section("Đối tác và tỷ giá") {
                 Picker(entry.side.partnerLabel, selection: $partnerID) {
                     Text("Chọn \(entry.side.partnerLabel.lowercased())").tag(nil as UUID?)
                     ForEach(partners) { Text($0.name).tag($0.id as UUID?) }
                 }
                 Button("Thêm \(entry.side.partnerLabel.lowercased())", systemImage: "plus") { addPartner = true }
-                TextField("Tiền tệ, ví dụ VND, USD", text: $currency)
-                    .textInputAutocapitalization(.characters)
-                    .autocorrectionDisabled()
-                    .onChange(of: currencyCode) { _, newCode in
-                        rate = newCode == "VND" ? "1" : ""
-                        for index in lines.indices { lines[index].price = "" }
-                    }
-                if currencyCode != "VND" {
-                    HStack {
-                        Text("1 \(currencyCode.isEmpty ? "đơn vị" : currencyCode) =")
-                        TextField("Tỷ giá VND", text: $rate).keyboardType(.decimalPad)
-                            .multilineTextAlignment(.trailing)
-                        Text("VND").foregroundStyle(.secondary)
-                    }
+                TradeCurrencyFields(currency: $currency) {
+                    for index in lines.indices { lines[index].price = "" }
                 }
             }
             ForEach($lines) { $line in
                 let lineID = line.id
-                TradeLineFields(line: $line, side: entry.side, partnerID: partnerID, currency: currencyCode, remove: {
+                TradeLineFields(line: $line, side: entry.side, partnerID: partnerID, currency: currency.code, remove: {
                     lines.removeAll { $0.id == lineID }
                 }, canRemove: lines.count > 1)
             }
             Section {
                 Button("Thêm dòng hàng", systemImage: "plus") { lines.append(TradeLineDraft()) }
                     .disabled(lines.count >= 200)
-                LabeledContent("Tổng quy đổi", value: Theme.money(estimatedTotal))
+                if entry == .purchaseInvoice && currency.code != "VND" && !currency.code.isEmpty {
+                    LabeledContent("Tổng \(currency.code)", value: BusinessFormat.decimalInput(totals.original))
+                }
+                LabeledContent("Tổng quy đổi", value: Theme.money(totals.vnd))
                     .font(.headline)
             }
             Section("Ghi chú") {
@@ -92,19 +125,19 @@ struct TradeEditor: View {
         }
     }
 
-    private var currencyCode: String { BusinessFormat.cleaned(currency).uppercased() }
-
-    private var estimatedTotal: Decimal {
-        let exchange = currencyCode == "VND" ? 1 : BusinessFormat.parseDecimal(rate) ?? 0
-        return lines.reduce(0) { total, line in
+    private var estimatedTotals: (original: Decimal, vnd: Decimal) {
+        let rate = currency.rate ?? 0
+        return lines.reduce(into: (original: Decimal(0), vnd: Decimal(0))) { totals, line in
             guard let qty = Int(BusinessFormat.cleaned(line.quantity)), qty > 0,
-                  let price = BusinessFormat.parseDecimal(line.price) else { return total }
-            return total + BusinessFormat.roundVND(price * Decimal(qty) * exchange)
+                  let price = BusinessFormat.parseDecimal(line.price) else { return }
+            let amount = price * Decimal(qty)
+            totals.original += amount
+            totals.vnd += BusinessFormat.roundVND(amount * rate)
         }
     }
 
     private func save() throws {
-        guard let partnerID, let exchange = currencyCode == "VND" ? Decimal(1) : BusinessFormat.parseDecimal(rate) else {
+        guard let partnerID, let rate = currency.rate else {
             throw BusinessError("Chọn đối tác và nhập tỷ giá hợp lệ.")
         }
         let inputs = try lines.map { line in
@@ -116,12 +149,15 @@ struct TradeEditor: View {
             return LineInput(id: line.id, productID: product.id, unitID: unit.id, quantity: quantity, unitPrice: price)
         }
         try store.apply {
-            if entry.isOrder {
+            switch entry {
+            case .buyOrder, .sellOrder:
                 try $0.saveOrder(id: order?.id ?? UUID(), side: entry.side, partnerID: partnerID,
-                                 currency: currency, rate: exchange, lines: inputs, memo: memo)
-            } else {
-                try $0.postStock(side: entry.side, partnerID: partnerID, currency: currency,
-                                 rate: exchange, lines: inputs, memo: memo)
+                                 currency: currency.code, rate: rate, lines: inputs, memo: memo)
+            case .purchaseInvoice:
+                try $0.postPurchaseInvoice(supplierID: partnerID, currency: currency.code, rate: rate, lines: inputs, memo: memo)
+            case .receive, .ship:
+                try $0.postStock(side: entry.side, partnerID: partnerID, currency: currency.code,
+                                 rate: rate, lines: inputs, memo: memo)
             }
         }
     }
@@ -237,7 +273,7 @@ private struct ProductSelection: View {
                         select(product)
                         dismiss()
                     } label: {
-                        EntryRow(title: product.name, subtitle: product.code, icon: "shippingbox")
+                        EntryRow(title: product.displayName, subtitle: product.code, icon: "shippingbox")
                     }
                     .foregroundStyle(.primary)
                 }

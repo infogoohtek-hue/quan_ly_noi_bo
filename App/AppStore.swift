@@ -85,7 +85,7 @@ final class AppStore: ObservableObject {
 
     var canRestore: Bool {
         ledger.products.isEmpty && ledger.partners.isEmpty && ledger.funds.isEmpty &&
-            ledger.orders.isEmpty && ledger.stock.isEmpty && ledger.cash.isEmpty && ledger.notes.isEmpty
+            ledger.orders.isEmpty && ledger.invoices.isEmpty && ledger.stock.isEmpty && ledger.cash.isEmpty && ledger.notes.isEmpty
     }
 
     func restore(_ snapshot: LedgerSnapshot) throws {

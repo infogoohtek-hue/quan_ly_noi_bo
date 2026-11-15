@@ -17,6 +17,7 @@
 		AAAAAAAAAAAAAAAAAAAAA208 /* NotesViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAA108 /* NotesViews.swift */; };
 		AAAAAAAAAAAAAAAAAAAAA209 /* Backup.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAA109 /* Backup.swift */; };
 		AAAAAAAAAAAAAAAAAAAAA20A /* SettingsViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAA10A /* SettingsViews.swift */; };
+		AAAAAAAAAAAAAAAAAAAAA20B /* InvoiceViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAA10B /* InvoiceViews.swift */; };
 		AAAAAAAAAAAAAAAAAAAAAA12 /* TradeCore in Frameworks */ = {isa = PBXBuildFile; productRef = AAAAAAAAAAAAAAAAAAAAAA11 /* TradeCore */; };
 		AAAAAAAAAAAAAAAAAAAAAA14 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAAA13 /* Assets.xcassets */; };
 /* End PBXBuildFile section */
@@ -33,6 +34,7 @@
 		AAAAAAAAAAAAAAAAAAAAA108 /* NotesViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotesViews.swift; sourceTree = "<group>"; };
 		AAAAAAAAAAAAAAAAAAAAA109 /* Backup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Backup.swift; sourceTree = "<group>"; };
 		AAAAAAAAAAAAAAAAAAAAA10A /* SettingsViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsViews.swift; sourceTree = "<group>"; };
+		AAAAAAAAAAAAAAAAAAAAA10B /* InvoiceViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InvoiceViews.swift; sourceTree = "<group>"; };
 		AAAAAAAAAAAAAAAAAAAAAA13 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		AAAAAAAAAAAAAAAAAAAAAA15 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		AAAAAAAAAAAAAAAAAAAAAAA1 /* SoXuatNhap.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SoXuatNhap.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -67,6 +69,7 @@
 				AAAAAAAAAAAAAAAAAAAAA108 /* NotesViews.swift */,
 				AAAAAAAAAAAAAAAAAAAAA109 /* Backup.swift */,
 				AAAAAAAAAAAAAAAAAAAAA10A /* SettingsViews.swift */,
+				AAAAAAAAAAAAAAAAAAAAA10B /* InvoiceViews.swift */,
 				AAAAAAAAAAAAAAAAAAAAAA13 /* Assets.xcassets */,
 				AAAAAAAAAAAAAAAAAAAAAA15 /* Info.plist */,
 			);
@@ -144,6 +147,7 @@
 				AAAAAAAAAAAAAAAAAAAAA208 /* NotesViews.swift in Sources */,
 				AAAAAAAAAAAAAAAAAAAAA209 /* Backup.swift in Sources */,
 				AAAAAAAAAAAAAAAAAAAAA20A /* SettingsViews.swift in Sources */,
+				AAAAAAAAAAAAAAAAAAAAA20B /* InvoiceViews.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

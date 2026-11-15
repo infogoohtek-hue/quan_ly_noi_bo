@@ -121,16 +121,22 @@ public struct Product: Codable, Identifiable, Equatable, Sendable {
     public var id: UUID
     public var code: String
     public var name: String
+    public var translatedName: String?
     public var baseUnit: Unit
     public var packages: [Unit]
     public var prices: [PriceRule]
     public var archivedAt: Date?
     public var units: [Unit] { [baseUnit] + packages }
+    public var displayName: String { BusinessFormat.bilingualName(name, translatedName) }
 
-    public init(id: UUID = UUID(), code: String = "", name: String = "", baseUnit: Unit = Unit(name: "Cái", factor: 1), packages: [Unit] = [], prices: [PriceRule] = []) {
+    public init(
+        id: UUID = UUID(), code: String = "", name: String = "", translatedName: String? = nil,
+        baseUnit: Unit = Unit(name: "Cái", factor: 1), packages: [Unit] = [], prices: [PriceRule] = []
+    ) {
         self.id = id
         self.code = code
         self.name = name
+        self.translatedName = translatedName
         self.baseUnit = baseUnit
         self.packages = packages
         self.prices = prices
@@ -227,6 +233,11 @@ public enum BusinessFormat {
             .replacingOccurrences(of: "Đ", with: "d")
     }
 
+    static func bilingualName(_ name: String, _ translation: String?) -> String {
+        guard let translation, !translation.isEmpty else { return name }
+        return name + " / " + translation
+    }
+
     public static func parseDecimal(_ value: String) -> Decimal? {
         let text = cleaned(value)
         guard text.range(of: #"^[0-9]{1,15}([.,][0-9]{1,10})?$"#, options: .regularExpression) != nil else { return nil }
@@ -242,6 +253,13 @@ public enum BusinessFormat {
         var rounded = Decimal()
         NSDecimalRound(&rounded, &source, 0, .plain)
         return rounded
+    }
+
+    static func lineAmount(price: Decimal, quantity: Int, rate: Decimal, productName: String) throws -> Decimal {
+        try require(!price.isNaN && price >= 0 && price <= maxPrice, "Đơn giá của \(productName) vượt giới hạn hoặc nhỏ hơn 0.")
+        let amount = roundVND(price * Decimal(quantity) * rate)
+        try require(!amount.isNaN && amount <= maxLineAmount, "Thành tiền VND của \(productName) vượt giới hạn.")
+        return amount
     }
 
     static func share(_ amount: Decimal, quantity: Int, of total: Int) -> Decimal {

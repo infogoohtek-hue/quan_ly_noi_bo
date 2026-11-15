@@ -31,15 +31,25 @@ public struct TradeLine: Codable, Identifiable, Equatable, Sendable {
     public let id: UUID
     public let productID: UUID
     public let productName: String
+    public let translatedProductName: String?
     public let productCode: String
     public let baseUnitName: String
     public let unitID: UUID
     public let unitName: String
     public let factor: Int
     public let quantity: Int
-    public let unitPrice: Decimal
-    public let amount: Decimal
+    public internal(set) var unitPrice: Decimal
+    public internal(set) var amount: Decimal
     public var baseQuantity: Int { quantity * factor }
+    public var displayName: String { BusinessFormat.bilingualName(productName, translatedProductName) }
+    public var amountInCurrency: Decimal { unitPrice * Decimal(quantity) }
+
+    func repriced(at unitPrice: Decimal, rate: Decimal) throws -> Self {
+        var line = self
+        line.unitPrice = unitPrice
+        line.amount = try BusinessFormat.lineAmount(price: unitPrice, quantity: quantity, rate: rate, productName: productName)
+        return line
+    }
 }
 
 public struct TradeOrder: Codable, Identifiable, Equatable, Sendable {
@@ -56,6 +66,24 @@ public struct TradeOrder: Codable, Identifiable, Equatable, Sendable {
     public let updatedAt: Date
     public var cancellation: Cancellation?
     public var total: Decimal { lines.reduce(0) { $0 + $1.amount } }
+}
+
+public struct TradeInvoice: Codable, Identifiable, Equatable, Sendable {
+    public let id: UUID
+    public let number: String
+    public let partnerID: UUID?
+    public let partnerName: String?
+    public let currency: String
+    public let rate: Decimal
+    public let memo: String
+    public let lines: [TradeLine]
+    public let purchaseInvoiceID: UUID?
+    public let postedAt: Date
+    public var cancellation: Cancellation?
+
+    public var side: TradeSide { purchaseInvoiceID == nil ? .purchase : .sale }
+    public var total: Decimal { lines.reduce(0) { $0 + $1.amount } }
+    public var totalInCurrency: Decimal { lines.reduce(0) { $0 + $1.amountInCurrency } }
 }
 
 struct LotKey: Codable, Hashable, Sendable {
@@ -97,6 +125,7 @@ public struct StockDocument: Codable, Identifiable, Equatable, Sendable {
     public let lines: [StockLine]
     public let orderID: UUID?
     public let originalID: UUID?
+    public let purchaseInvoiceID: UUID?
     public let postedAt: Date
     public var cancellation: Cancellation?
 

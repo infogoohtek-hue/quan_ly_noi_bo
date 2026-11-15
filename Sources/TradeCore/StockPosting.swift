@@ -29,6 +29,25 @@ extension Ledger {
                     memo: memo, lines: posted, orderID: nil, originalID: nil, at: at)
     }
 
+    public mutating func postReceipt(fromPurchaseInvoice id: UUID, at: Date = .now) throws {
+        let invoice = try purchaseInvoiceForConversion(id)
+        guard let supplierID = invoice.partnerID, let supplierName = invoice.partnerName else {
+            throw BusinessError("Hóa đơn mua thiếu thông tin nhà cung cấp.")
+        }
+        _ = try activePartner(supplierID, side: .purchase)
+        let activeProducts = Set(products.lazy.filter { $0.archivedAt == nil }.map(\.id))
+        let posted = try invoice.lines.map { line in
+            try require(activeProducts.contains(line.productID), "Mặt hàng \(line.productName) đã ngừng sử dụng.")
+            return StockLine(
+                id: UUID(), terms: line, quantity: line.quantity, amount: line.amount,
+                orderLineID: nil, originalLineID: nil, slices: []
+            )
+        }
+        appendStock(kind: .receive, partnerID: supplierID, partnerName: supplierName, currency: invoice.currency,
+                    rate: invoice.rate, memo: invoice.memo, lines: posted, orderID: nil, originalID: nil,
+                    purchaseInvoiceID: id, at: at)
+    }
+
     public mutating func fulfill(_ orderID: UUID, quantities: [LineQuantity], memo: String, at: Date = .now) throws {
         guard let order = orders.first(where: { $0.id == orderID && $0.cancellation == nil }) else {
             throw BusinessError("Không tìm thấy đơn hàng đang hoạt động.")
@@ -140,13 +159,14 @@ extension Ledger {
 
     private mutating func appendStock(
         kind: StockKind, partnerID: UUID, partnerName: String, currency: String, rate: Decimal,
-        memo: String, lines: [StockLine], orderID: UUID?, originalID: UUID?, at: Date
+        memo: String, lines: [StockLine], orderID: UUID?, originalID: UUID?, purchaseInvoiceID: UUID? = nil, at: Date
     ) {
         let sequence = stock.count + 1
         let document = StockDocument(
             id: UUID(), sequence: sequence, number: number(kind.prefix, sequence), kind: kind,
             partnerID: partnerID, partnerName: partnerName, currency: currency, rate: rate,
-            memo: BusinessFormat.cleaned(memo), lines: lines, orderID: orderID, originalID: originalID, postedAt: at
+            memo: BusinessFormat.cleaned(memo), lines: lines, orderID: orderID, originalID: originalID,
+            purchaseInvoiceID: purchaseInvoiceID, postedAt: at
         )
         stock.append(document)
         log("Chốt phiếu \(kind.label.lowercased())", document.number, at: at)
