@@ -307,6 +307,21 @@ final class LedgerTests: XCTestCase {
         XCTAssertTrue(reopened.ledger.invoices.isEmpty)
     }
 
+    func testDemoDataIsAtomicRepeatableAndSurvivesBackup() throws {
+        var ledger = Ledger()
+        try ledger.loadDemoData(at: date)
+        XCTAssertTrue(ledger.hasDemoData)
+        XCTAssertEqual(ledger.products.count, 3)
+        XCTAssertEqual(ledger.invoices.count, 5)
+        XCTAssertEqual(ledger.invoices.filter { ledger.canConvert($0) }.count, 2)
+        XCTAssertEqual(ledger.report(from: date, until: date.addingTimeInterval(1)).grossProfit, 1_900_000)
+        let original = ledger
+        try ledger.loadDemoData(at: date)
+        XCTAssertEqual(ledger, original)
+        let encoded = try JSONEncoder().encode(LedgerSnapshot(ledger: ledger))
+        XCTAssertEqual(try LedgerSnapshot.read(encoded).ledger, original)
+    }
+
     private struct Fixture {
         var ledger: Ledger
         let product: Product

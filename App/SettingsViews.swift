@@ -5,6 +5,8 @@ import TradeCore
 struct SettingsView: View {
     @EnvironmentObject private var store: AppStore
     @State private var editingName = false
+    @State private var confirmDemo = false
+    @State private var error: String?
 
     var body: some View {
         List {
@@ -30,10 +32,29 @@ struct SettingsView: View {
                     Label("Lịch sử thao tác", systemImage: "clock.arrow.circlepath")
                 }
             }
+            Section {
+                Button(store.ledger.hasDemoData ? "Đã nạp dữ liệu mẫu" : "Thêm dữ liệu mẫu", systemImage: "play.rectangle") {
+                    confirmDemo = true
+                }
+                .disabled(store.ledger.hasDemoData)
+            } header: {
+                Text("Quay giới thiệu app")
+            } footer: {
+                Text("Thêm 3 hàng song ngữ, đối tác, quỹ, hóa đơn mua bán và phiếu kho vào sổ hiện tại. Các chứng từ có ghi chú dữ liệu mẫu và được tính vào báo cáo. Có 2 hóa đơn mua chờ xử lý để quay thao tác.")
+            }
         }
         .navigationTitle("Cài đặt")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $editingName) { ActorEditor(name: store.ledger.actor) }
+        .confirmationDialog("Thêm dữ liệu mẫu vào sổ hiện tại?", isPresented: $confirmDemo, titleVisibility: .visible) {
+            Button("Thêm dữ liệu mẫu") {
+                do { try store.apply { try $0.loadDemoData() } }
+                catch { self.error = error.localizedDescription }
+            }
+        } message: {
+            Text("Số liệu mẫu sẽ xuất hiện trong tồn kho, công nợ và báo cáo lợi nhuận.")
+        }
+        .errorNotice($error)
     }
 }
 
