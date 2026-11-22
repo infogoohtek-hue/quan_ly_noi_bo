@@ -194,7 +194,7 @@ struct ProductEditor: View {
         var id = UUID()
         var unitID: UUID
         var tier: PriceTier = .retail
-        var currency = "VND"
+        var currency = "CNY"
         var price = ""
     }
 
@@ -258,7 +258,7 @@ struct ProductEditor: View {
                             ForEach(packages) { Text($0.name.isEmpty ? "Quy cách mới" : $0.name).tag($0.id) }
                         }
                         TextField("Đơn giá", text: $price.price).keyboardType(.decimalPad)
-                        TextField("Tiền tệ, ví dụ VND", text: $price.currency)
+                        TextField("Tiền tệ, ví dụ CNY", text: $price.currency)
                             .textInputAutocapitalization(.characters)
                             .autocorrectionDisabled()
                     }

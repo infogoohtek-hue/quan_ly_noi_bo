@@ -105,7 +105,7 @@ struct StockView: View {
                     OrderDetail(id: order.id)
                 } label: {
                     EntryRow(title: order.partnerName, subtitle: order.number + " · " + store.ledger.orderStatus(order),
-                             value: Theme.money(order.total), icon: order.side == .purchase ? "cart" : "bag")
+                             value: Theme.money(order.totalInCurrency, currency: order.currency), icon: order.side == .purchase ? "cart" : "bag")
                 }
             }
         }
@@ -203,6 +203,7 @@ struct OrderDetail: View {
     @State private var edit: TradeOrder?
     @State private var showFulfill = false
     @State private var showCancel = false
+    @State private var showPDF = false
 
     var body: some View {
         if let order = store.ledger.orders.first(where: { $0.id == id }) {
@@ -214,7 +215,10 @@ struct OrderDetail: View {
                     LabeledContent("Ngày lập", value: Theme.dateTime(order.createdAt))
                     LabeledContent("Tiền tệ", value: order.currency)
                     LabeledContent("Tỷ giá VND", value: BusinessFormat.decimalInput(order.rate))
-                    LabeledContent("Tổng giá trị", value: Theme.money(order.total))
+                    LabeledContent("Tổng giá trị", value: Theme.money(order.totalInCurrency, currency: order.currency))
+                    if order.currency != "VND" {
+                        LabeledContent("Tổng quy đổi", value: Theme.money(order.total))
+                    }
                     if !order.memo.isEmpty { Text(order.memo) }
                 }
                 Section("Hàng hóa") {
@@ -223,8 +227,11 @@ struct OrderDetail: View {
                         let status = order.cancellation == nil ? "Còn \(left) \(line.unitName)" : "Đã thực hiện \(line.quantity - left) \(line.unitName)"
                         EntryRow(title: line.displayName,
                                  subtitle: "\(line.quantity) \(line.unitName) × \(BusinessFormat.decimalInput(line.unitPrice)) \(order.currency)\n\(status)",
-                                 value: Theme.money(line.amount))
+                                 value: Theme.money(line.amountInCurrency, currency: order.currency))
                     }
+                }
+                Section {
+                    Button("Xuất PDF giá đơn hàng", systemImage: "doc.richtext") { showPDF = true }
                 }
                 let receipts = store.ledger.stock.filter { $0.orderID == id }
                 if !receipts.isEmpty {
@@ -255,6 +262,9 @@ struct OrderDetail: View {
             .toolbar { if store.ledger.canEdit(order) { Button("Sửa") { edit = order } } }
             .sheet(item: $edit) { order in
                 TradeEditor(entry: order.side == .purchase ? .buyOrder : .sellOrder, order: order, catalog: store.ledger.products)
+            }
+            .sheet(isPresented: $showPDF) {
+                OrderPDFPreview(order: order, status: store.ledger.orderStatus(order))
             }
             .sheet(isPresented: $showFulfill) {
                 let lines = order.lines.map {

@@ -6,6 +6,23 @@ import XCTest
 final class LedgerTests: XCTestCase {
     private let date = Date(timeIntervalSince1970: 1_775_001_600)
 
+    func testOrderOriginalCurrencyTotalUsesFullOrderAndSurvivesEncoding() throws {
+        var data = try fixture()
+        try data.ledger.saveOrder(side: .purchase, partnerID: data.supplier.id, currency: "CNY", rate: 3_527,
+                                  lines: [data.base(quantity: 3, price: Decimal(string: "12.3456")!),
+                                          data.pack(quantity: 2, price: Decimal(string: "99.99")!)],
+                                  memo: "Đơn Nhân dân tệ", at: date)
+        let order = try XCTUnwrap(data.ledger.orders.first)
+        XCTAssertEqual(order.totalInCurrency, Decimal(string: "237.0168"))
+        XCTAssertEqual(order.total, order.lines.reduce(0) { $0 + $1.amount })
+        XCTAssertNotEqual(order.totalInCurrency, order.total)
+        try data.ledger.fulfill(order.id, quantities: [LineQuantity(lineID: order.lines[0].id, quantity: 1)], memo: "", at: date)
+        XCTAssertEqual(data.ledger.orders[0].totalInCurrency, order.totalInCurrency)
+        let decoded = try JSONDecoder().decode(TradeOrder.self, from: JSONEncoder().encode(order))
+        XCTAssertEqual(decoded.totalInCurrency, order.totalInCurrency)
+        XCTAssertEqual(decoded.currency, "CNY")
+    }
+
     func testOrdersDoNotChangeStockAndCanBeFulfilledInParts() throws {
         var data = try fixture()
         try data.ledger.saveOrder(side: .purchase, partnerID: data.supplier.id, currency: "USD", rate: 25_000,

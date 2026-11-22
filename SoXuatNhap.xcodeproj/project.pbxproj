@@ -6,6 +6,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		AAAAAAAAAAAAAAAAAAAAA20C /* OrderPDF.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAA10C /* OrderPDF.swift */; };
 		AAAAAAAAAAAAAAAAAAAAA200 /* SoXuatNhapApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAA100 /* SoXuatNhapApp.swift */; };
 		AAAAAAAAAAAAAAAAAAAAA201 /* AppStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAA101 /* AppStore.swift */; };
 		AAAAAAAAAAAAAAAAAAAAA202 /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAA102 /* Components.swift */; };
@@ -23,6 +24,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		AAAAAAAAAAAAAAAAAAAAA10C /* OrderPDF.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrderPDF.swift; sourceTree = "<group>"; };
 		AAAAAAAAAAAAAAAAAAAAA100 /* SoXuatNhapApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoXuatNhapApp.swift; sourceTree = "<group>"; };
 		AAAAAAAAAAAAAAAAAAAAA101 /* AppStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStore.swift; sourceTree = "<group>"; };
 		AAAAAAAAAAAAAAAAAAAAA102 /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
@@ -70,6 +72,7 @@
 				AAAAAAAAAAAAAAAAAAAAA109 /* Backup.swift */,
 				AAAAAAAAAAAAAAAAAAAAA10A /* SettingsViews.swift */,
 				AAAAAAAAAAAAAAAAAAAAA10B /* InvoiceViews.swift */,
+				AAAAAAAAAAAAAAAAAAAAA10C /* OrderPDF.swift */,
 				AAAAAAAAAAAAAAAAAAAAAA13 /* Assets.xcassets */,
 				AAAAAAAAAAAAAAAAAAAAAA15 /* Info.plist */,
 			);
@@ -148,6 +151,7 @@
 				AAAAAAAAAAAAAAAAAAAAA209 /* Backup.swift in Sources */,
 				AAAAAAAAAAAAAAAAAAAAA20A /* SettingsViews.swift in Sources */,
 				AAAAAAAAAAAAAAAAAAAAA20B /* InvoiceViews.swift in Sources */,
+				AAAAAAAAAAAAAAAAAAAAA20C /* OrderPDF.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

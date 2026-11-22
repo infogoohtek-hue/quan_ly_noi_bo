@@ -66,6 +66,7 @@ public struct TradeOrder: Codable, Identifiable, Equatable, Sendable {
     public let updatedAt: Date
     public var cancellation: Cancellation?
     public var total: Decimal { lines.reduce(0) { $0 + $1.amount } }
+    public var totalInCurrency: Decimal { lines.reduce(0) { $0 + $1.amountInCurrency } }
 }
 
 public struct TradeInvoice: Codable, Identifiable, Equatable, Sendable {

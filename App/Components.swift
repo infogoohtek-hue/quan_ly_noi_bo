@@ -16,6 +16,10 @@ enum Theme {
 
     static func money(_ amount: Decimal) -> String { amount.formatted(vnd) }
 
+    static func money(_ amount: Decimal, currency: String) -> String {
+        amount.formatted(.number.locale(Locale(identifier: "vi_VN")).precision(.fractionLength(0...10))) + " " + currency
+    }
+
     static func date(_ value: Date) -> String {
         value.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, locale: Locale(identifier: "vi_VN")))
     }

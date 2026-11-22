@@ -6,9 +6,9 @@ struct TradeCurrencyDraft {
     var codeText: String
     var rateText: String
 
-    init(code: String = "VND", rate: Decimal = 1) {
+    init(code: String = "CNY", rate: Decimal? = nil) {
         codeText = code
-        rateText = BusinessFormat.decimalInput(rate)
+        rateText = rate.map(BusinessFormat.decimalInput) ?? (code == "VND" ? "1" : "")
     }
 
     var code: String { BusinessFormat.cleaned(codeText).uppercased() }
@@ -21,7 +21,7 @@ struct TradeCurrencyFields: View {
 
     var body: some View {
         LabeledContent("Tiền tệ") {
-            TextField("Ví dụ USD", text: $currency.codeText)
+            TextField("Ví dụ CNY", text: $currency.codeText)
                 .textInputAutocapitalization(.characters)
                 .autocorrectionDisabled()
                 .multilineTextAlignment(.trailing)
@@ -82,7 +82,7 @@ struct TradeEditor: View {
         self.entry = entry
         self.order = order
         _partnerID = State(initialValue: order?.partnerID)
-        _currency = State(initialValue: TradeCurrencyDraft(code: order?.currency ?? "VND", rate: order?.rate ?? 1))
+        _currency = State(initialValue: TradeCurrencyDraft(code: order?.currency ?? "CNY", rate: order?.rate))
         _memo = State(initialValue: order?.memo ?? "")
         _lines = State(initialValue: order?.lines.map { TradeLineDraft(line: $0, catalog: catalog) } ?? [TradeLineDraft()])
     }
@@ -110,7 +110,7 @@ struct TradeEditor: View {
             Section {
                 Button("Thêm dòng hàng", systemImage: "plus") { lines.append(TradeLineDraft()) }
                     .disabled(lines.count >= 200)
-                if entry == .purchaseInvoice && currency.code != "VND" && !currency.code.isEmpty {
+                if currency.code != "VND" && !currency.code.isEmpty {
                     LabeledContent("Tổng \(currency.code)", value: BusinessFormat.decimalInput(totals.original))
                 }
                 LabeledContent("Tổng quy đổi", value: Theme.money(totals.vnd))

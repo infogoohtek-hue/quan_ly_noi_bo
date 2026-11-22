@@ -35,11 +35,17 @@ Workflow tạo IPA chưa ký. AltServer ký bằng Apple Account của bạn khi
 5. Mở **Tổng quan → Báo cáo lợi nhuận** để chọn kỳ. Mở **Công việc** để tạo ghi chú và đặt lời nhắc trên iPhone.
 6. Để xử lý hàng trả, mở phiếu nhập/xuất gốc. Chứng từ đã chốt cho phép hủy có lý do và lưu lịch sử thao tác. Nếu hệ thống báo hàng, đối tác hoặc quỹ đã ngừng sử dụng, bật bộ lọc hiện các mục đã ngừng rồi mở lại mục liên quan.
 
+Chứng từ và dòng bảng giá mới mặc định dùng **CNY (Nhân dân tệ)**. Nhập tỷ giá thực tế (1 CNY bằng bao nhiêu VND) trước khi lưu; app không tự gán tỷ giá. Chứng từ cũ giữ nguyên tiền tệ, công nợ và báo cáo vẫn quy đổi về VND.
+
+Để xuất giá đơn hàng, mở **Kho → Đơn hàng → chọn đơn → Xuất PDF giá đơn hàng**. Xem trước, phóng to để kiểm tra rồi chọn **Lưu PDF** để lưu vào Tệp/iCloud Drive. PDF A4 có thông tin đối tác, trạng thái, bảng hàng, đơn giá và tổng tiền theo tiền tệ của đơn, kèm tổng quy đổi VND. Đơn dài tự chia trang và lặp tiêu đề bảng. PDF thể hiện toàn bộ giá trị đơn, kể cả khi đã giao/nhận một phần; đơn bị hủy có chú thích riêng.
+
+Kiểm tra trên iPhone Simulator trước khi phát hành: tạo đơn mua/bán mới để xác nhận CNY và tỷ giá trống; mở sửa đơn VND/USD cũ để xác nhận tiền tệ, tỷ giá giữ nguyên. Xuất PDF đơn một dòng, đơn 200 dòng, tên hàng song ngữ Việt/Trung dài và ghi chú nhiều trang; kiểm tra dấu tiếng Việt, chữ Trung, ngắt trang, tiêu đề bảng, tổng tiền, rồi lưu và mở lại tệp trong Tệp. Thử cả giao nhận một phần, đơn hủy và hủy hộp thoại lưu.
+
 ## Chạy thử một giao dịch
 
 1. Tạo hàng **SP01 – Hàng mẫu**, đơn vị **Cái**, một nhà cung cấp và một khách hàng.
-2. Mở **Kho → dấu + → Phiếu nhập kho**. Nhập số lượng **10**, đơn giá **100000** và giữ tiền tệ **VND**. Tồn kho là **10 cái** và phải trả nhà cung cấp **1.000.000 VND**.
-3. Lập **Phiếu xuất kho** cho khách. Nhập số lượng **3** và đơn giá **160000**. Báo cáo ghi doanh thu **480.000 VND**, giá vốn **300.000 VND**, lãi gộp **180.000 VND** và tồn **7 cái**.
+2. Mở **Kho → dấu + → Phiếu nhập kho**. Nhập số lượng **10**, đổi tiền tệ từ **CNY** sang **VND**, rồi nhập đơn giá **100000**. Tồn kho là **10 cái** và phải trả nhà cung cấp **1.000.000 VND**.
+3. Lập **Phiếu xuất kho** cho khách. Chọn **VND** trước khi nhập số lượng **3** và đơn giá **160000**. Báo cáo ghi doanh thu **480.000 VND**, giá vốn **300.000 VND**, lãi gộp **180.000 VND** và tồn **7 cái**.
 4. Tạo quỹ tiền mặt, sau đó lập phiếu **Khách thanh toán** với số tiền **480000**. Công nợ khách về **0 VND**, quỹ tăng **480.000 VND** và lãi gộp vẫn là **180.000 VND**.
 
 ## Quy ước của bản đầu
