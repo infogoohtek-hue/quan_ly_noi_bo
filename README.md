@@ -39,7 +39,11 @@ Chứng từ và dòng bảng giá mới mặc định dùng **CNY (Nhân dân t
 
 Để xuất giá đơn hàng, mở **Kho → Đơn hàng → chọn đơn → Xuất PDF giá đơn hàng**. Xem trước, phóng to để kiểm tra rồi chọn **Lưu PDF** để lưu vào Tệp/iCloud Drive. PDF A4 có thông tin đối tác, trạng thái, bảng hàng, đơn giá và tổng tiền theo tiền tệ của đơn, kèm tổng quy đổi VND. Đơn dài tự chia trang và lặp tiêu đề bảng. PDF thể hiện toàn bộ giá trị đơn, kể cả khi đã giao/nhận một phần; đơn bị hủy có chú thích riêng.
 
+Trên màn hình xem trước, chọn **Tiếng Việt** hoặc **中文 (Tiếng Trung)**. Tiêu đề, nhãn cột, trạng thái, ngày tháng, định dạng số và các đơn vị thông dụng đổi theo ngôn ngữ đã chọn. Tên hàng tiếng Trung lấy từ **Tên ngoại ngữ** đã lưu cùng dòng đơn hàng; nếu chưa có thì dùng tên gốc. Tên đối tác, ghi chú và đơn vị tùy chỉnh giữ nội dung đã nhập. Tệp lưu có hậu tố **-vi** hoặc **-zh**. Cột SL được mở rộng; số lượng và các ô số tự co cỡ chữ để giữ đầy đủ giá trị trên một dòng.
+
 Kiểm tra trên iPhone Simulator trước khi phát hành: tạo đơn mua/bán mới để xác nhận CNY và tỷ giá trống; mở sửa đơn VND/USD cũ để xác nhận tiền tệ, tỷ giá giữ nguyên. Xuất PDF đơn một dòng, đơn 200 dòng, tên hàng song ngữ Việt/Trung dài và ghi chú nhiều trang; kiểm tra dấu tiếng Việt, chữ Trung, ngắt trang, tiêu đề bảng, tổng tiền, rồi lưu và mở lại tệp trong Tệp. Thử cả giao nhận một phần, đơn hủy và hủy hộp thoại lưu.
+
+Bản PDF tiếng Trung chỉ hiển thị giá và tổng theo tiền tệ gốc của đơn; CNY được ghi **元**. Không hiển thị tỷ giá hoặc tổng quy đổi VND trên bản tiếng Trung. Bản tiếng Việt vẫn có thông tin quy đổi như trước.
 
 ## Chạy thử một giao dịch
 
