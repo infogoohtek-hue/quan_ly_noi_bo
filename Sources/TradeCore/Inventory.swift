@@ -12,6 +12,10 @@ struct Inventory {
     private var lots: [LotKey: Lot] = [:]
     private var keysByProduct: [UUID: [LotKey]] = [:]
 
+    init(moneyScale: Int) {
+        self.moneyScale = moneyScale
+    }
+
     subscript(productID: UUID) -> (quantity: Int, cost: Decimal)? {
         guard let keys = keysByProduct[productID] else { return nil }
         return keys.reduce(into: (quantity: 0, cost: Decimal(0))) { total, key in
