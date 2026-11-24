@@ -45,7 +45,7 @@ struct InvoiceDetail: View {
                     if invoice.currency != store.ledger.baseCurrency {
                         LabeledContent("Tổng \(invoice.currency)", value: BusinessFormat.decimalInput(invoice.totalInCurrency))
                     }
-                    LabeledContent(currency.code == store.ledger.baseCurrency ? "Tổng giá trị" : "Tổng quy đổi", value: Theme.money(invoice.total, currency: store.ledger.baseCurrency))
+                    LabeledContent(invoice.currency == store.ledger.baseCurrency ? "Tổng giá trị" : "Tổng quy đổi", value: Theme.money(invoice.total, currency: store.ledger.baseCurrency))
                     if let purchase {
                         LabeledContent("Giá vốn", value: Theme.money(purchase.total, currency: store.ledger.baseCurrency))
                         LabeledContent("Lợi nhuận gộp", value: Theme.money(invoice.total - purchase.total, currency: store.ledger.baseCurrency))
