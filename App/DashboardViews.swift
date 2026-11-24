@@ -26,7 +26,7 @@ struct DashboardView: View {
                         .padding(.bottom, 2)
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Lợi nhuận gộp").font(.subheadline).foregroundStyle(.white.opacity(0.8))
-                        Text(Theme.money(report.grossProfit))
+                        Text(Theme.money(report.grossProfit, currency: store.ledger.baseCurrency))
                             .font(.system(.largeTitle, design: .rounded).weight(.bold))
                             .monospacedDigit()
                             .minimumScaleFactor(0.62)
@@ -99,7 +99,7 @@ struct DashboardView: View {
                                     StockDetail(id: document.id)
                                 } label: {
                                     EntryRow(title: document.partnerName,
-                                             subtitle: document.kind.label + " · " + document.number, value: Theme.money(document.total),
+                                             subtitle: document.kind.label + " · " + document.number, value: Theme.money(document.total, currency: store.ledger.baseCurrency),
                                              icon: document.kind.isInbound ? "tray.and.arrow.down" : "tray.and.arrow.up")
                                         .padding(12)
                                         .contentShape(Rectangle())
@@ -134,7 +134,7 @@ struct DashboardView: View {
     private func heroMetric(_ label: String, _ amount: Decimal) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(label).font(.caption).foregroundStyle(.white.opacity(0.78))
-            Text(Theme.money(amount)).font(.subheadline.weight(.semibold)).monospacedDigit()
+            Text(Theme.money(amount, currency: store.ledger.baseCurrency)).font(.subheadline.weight(.semibold)).monospacedDigit()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
@@ -143,7 +143,7 @@ struct DashboardView: View {
     private func metric(_ label: String, _ amount: Decimal, icon: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Label(label, systemImage: icon).font(.caption.weight(.semibold)).foregroundStyle(Theme.brand)
-            Text(Theme.money(amount)).font(.body.weight(.semibold)).monospacedDigit()
+            Text(Theme.money(amount, currency: store.ledger.baseCurrency)).font(.body.weight(.semibold)).monospacedDigit()
         }
         .fixedSize(horizontal: true, vertical: false)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -212,7 +212,7 @@ struct ReportsView: View {
 
     private func amount(_ label: String, _ value: Decimal, emphasis: Bool = false) -> some View {
         LabeledContent(label) {
-            Text(Theme.money(value))
+            Text(Theme.money(value, currency: store.ledger.baseCurrency))
                 .fontWeight(emphasis ? .semibold : .regular)
                 .monospacedDigit()
                 .foregroundStyle(emphasis ? Theme.brand : .secondary)

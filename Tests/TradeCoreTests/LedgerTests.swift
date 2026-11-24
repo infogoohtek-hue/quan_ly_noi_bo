@@ -6,6 +6,112 @@ import XCTest
 final class LedgerTests: XCTestCase {
     private let date = Date(timeIntervalSince1970: 1_775_001_600)
 
+    func testCNYDefaultDecimalsAndUSDSettlementKeepFundUnitsSeparate() throws {
+        XCTAssertEqual(Ledger().baseCurrency, "CNY")
+        var data = try fixture(baseCurrency: "CNY")
+        let dollars = Fund(name: "USD", opening: 100, currency: "USD")
+        try data.ledger.saveFund(dollars, at: date)
+        try data.ledger.postStock(side: .purchase, partnerID: data.supplier.id, currency: "CNY", rate: 1,
+                                  lines: [data.base(quantity: 3, price: Decimal(string: "1.25")!)], memo: "", at: date)
+        XCTAssertEqual(data.ledger.debt(for: data.supplier.id), Decimal(string: "3.75"))
+        try data.ledger.postCash(kind: .supplierPayment, fundID: dollars.id, partnerID: data.supplier.id,
+                                amount: Decimal(string: "0.50")!, date: date, memo: "", rate: Decimal(string: "7.5")!, at: date)
+        XCTAssertEqual(data.ledger.fundBalance(dollars.id), Decimal(string: "99.50"))
+        XCTAssertEqual(data.ledger.debt(for: data.supplier.id), 0)
+        XCTAssertEqual(data.ledger.cash.last?.currency, "USD")
+        XCTAssertEqual(data.ledger.cash.last?.convertedAmount, Decimal(string: "3.75"))
+        XCTAssertEqual(data.ledger.report(from: date, until: date.addingTimeInterval(1)).cashOut, Decimal(string: "3.75"))
+        var changedFund = dollars
+        changedFund.currency = "CNY"
+        XCTAssertThrowsError(try data.ledger.saveFund(changedFund, at: date))
+        XCTAssertThrowsError(try data.ledger.postStock(side: .purchase, partnerID: data.supplier.id, currency: "CNY", rate: 7,
+                                                     lines: [data.base(quantity: 1, price: 1)], memo: "", at: date))
+        XCTAssertThrowsError(try data.ledger.postStock(side: .purchase, partnerID: data.supplier.id, currency: "VND", rate: 1,
+                                                     lines: [data.base(quantity: 1, price: 1)], memo: "", at: date))
+        try data.ledger.cancelCash(data.ledger.cash[0].id, reason: "Sai phiếu", at: date)
+        XCTAssertEqual(data.ledger.fundBalance(dollars.id), 100)
+        XCTAssertEqual(data.ledger.debt(for: data.supplier.id), Decimal(string: "3.75"))
+        let reopened = try LedgerSnapshot.read(JSONEncoder().encode(LedgerSnapshot(ledger: data.ledger)))
+        XCTAssertEqual(reopened.ledger, data.ledger)
+    }
+
+    func testCNYFIFOAndPartialFulfillmentConserveCents() throws {
+        var data = try fixture(baseCurrency: "CNY")
+        try data.ledger.postStock(side: .purchase, partnerID: data.supplier.id, currency: "CNY", rate: 1,
+                                  lines: [data.pack(quantity: 1, price: Decimal(string: "1.01")!)], memo: "", at: date)
+        try data.ledger.saveOrder(side: .sale, partnerID: data.customer.id, currency: "USD", rate: Decimal(string: "7.25")!,
+                                  lines: [data.base(quantity: 3, price: Decimal(string: "0.01")!)], memo: "", at: date)
+        let order = data.ledger.orders[0]
+        for _ in 0..<3 {
+            try data.ledger.fulfill(order.id, quantities: [LineQuantity(lineID: order.lines[0].id, quantity: 1)], memo: "", at: date)
+        }
+        XCTAssertEqual(data.ledger.stock.filter { $0.orderID == order.id }.reduce(Decimal(0)) { $0 + $1.total }, Decimal(string: "0.22"))
+        let levels = data.ledger.stockLevels()[data.product.id]!
+        let soldCost = data.ledger.stock.filter { $0.kind == .ship }.reduce(Decimal(0)) { $0 + $1.cost }
+        XCTAssertEqual(levels.cost + soldCost, Decimal(string: "1.01"))
+        try data.ledger.validateStorage()
+    }
+
+    func testMigrationRevaluesPartialOrdersFIFOAndReturnsWithoutChangingOriginal() throws {
+        var data = try fixture()
+        try data.ledger.saveOrder(side: .purchase, partnerID: data.supplier.id, currency: "VND", rate: 1,
+                                  lines: [data.base(quantity: 5, price: 3900)], memo: "", at: date)
+        let order = data.ledger.orders[0]
+        for qty in [2, 3] {
+            try data.ledger.fulfill(order.id, quantities: [LineQuantity(lineID: order.lines[0].id, quantity: qty)], memo: "", at: date)
+        }
+        try data.ledger.postStock(side: .sale, partnerID: data.customer.id, currency: "USD", rate: 27_300,
+                                  lines: [data.base(quantity: 3, price: 1)], memo: "", at: date)
+        let sale = data.ledger.stock.last!
+        try data.ledger.returnStock(from: sale.id, quantities: [LineQuantity(lineID: sale.lines[0].id, quantity: 1)], memo: "", at: date)
+        let purchase = data.ledger.stock[0]
+        try data.ledger.returnStock(from: purchase.id, quantities: [LineQuantity(lineID: purchase.lines[0].id, quantity: 1)], memo: "", at: date)
+        try data.ledger.postCash(kind: .customerPayment, fundID: data.fund.id, partnerID: data.customer.id,
+                                amount: 3900, date: date, memo: "", at: date)
+        let old = data.ledger
+        let converted = try old.convertedToCNY(vndPerCNY: 3900, at: date)
+        XCTAssertEqual(data.ledger, old)
+        XCTAssertEqual(converted.baseCurrency, "CNY")
+        XCTAssertEqual(converted.orders[0].id, order.id)
+        XCTAssertEqual(converted.orders[0].total, 5)
+        XCTAssertEqual(converted.stockLevels()[data.product.id]?.quantity, old.stockLevels()[data.product.id]?.quantity)
+        XCTAssertEqual(converted.stockLevels()[data.product.id]?.cost, 2)
+        XCTAssertEqual(converted.debt(for: data.customer.id), 13)
+        XCTAssertEqual(converted.fundBalance(data.fund.id), Decimal(string: "1.26"))
+        XCTAssertEqual(converted.stock[2].rate, 7)
+        let decoded = try LedgerSnapshot.read(JSONEncoder().encode(LedgerSnapshot(ledger: converted)))
+        XCTAssertEqual(decoded.ledger, converted)
+        XCTAssertThrowsError(try old.convertedToCNY(vndPerCNY: 0))
+        XCTAssertThrowsError(try converted.convertedToCNY(vndPerCNY: 3900))
+    }
+
+    func testOldSnapshotWithoutCurrencyMetadataRemainsVNDThenMigratesInvoices() throws {
+        var original = Ledger(baseCurrency: "VND")
+        try original.loadDemoData(at: date)
+        let data = try JSONEncoder().encode(LedgerSnapshot(ledger: original))
+        var payload = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        var ledger = try XCTUnwrap(payload["ledger"] as? [String: Any])
+        ledger.removeValue(forKey: "baseCurrency")
+        var funds = try XCTUnwrap(ledger["funds"] as? [[String: Any]])
+        for index in funds.indices { funds[index].removeValue(forKey: "currencyCode") }
+        ledger["funds"] = funds
+        payload["ledger"] = ledger
+        payload["version"] = 2
+        let old = try LedgerSnapshot.read(JSONSerialization.data(withJSONObject: payload)).ledger
+        XCTAssertEqual(old.baseCurrency, "VND")
+        XCTAssertEqual(old.funds[0].currency, "VND")
+        let migrated = try old.convertedToCNY(vndPerCNY: 3500, at: date)
+        XCTAssertEqual(migrated.invoices.count, old.invoices.count)
+        XCTAssertEqual(migrated.invoices[3].currency, "CNY")
+        XCTAssertEqual(migrated.invoices[3].rate, 1)
+        XCTAssertEqual(migrated.invoices[3].total, 450)
+        try migrated.validateStorage()
+        var fresh = Ledger()
+        try fresh.loadDemoData(at: date)
+        XCTAssertEqual(fresh.report(from: date, until: date.addingTimeInterval(1)).grossProfit, 510)
+        try fresh.validateStorage()
+    }
+
     func testOrderOriginalCurrencyTotalUsesFullOrderAndSurvivesEncoding() throws {
         var data = try fixture()
         try data.ledger.saveOrder(side: .purchase, partnerID: data.supplier.id, currency: "CNY", rate: 3_527,
@@ -325,7 +431,7 @@ final class LedgerTests: XCTestCase {
     }
 
     func testDemoDataIsAtomicRepeatableAndSurvivesBackup() throws {
-        var ledger = Ledger()
+        var ledger = Ledger(baseCurrency: "VND")
         try ledger.loadDemoData(at: date)
         XCTAssertTrue(ledger.hasDemoData)
         XCTAssertEqual(ledger.products.count, 3)
@@ -356,13 +462,13 @@ final class LedgerTests: XCTestCase {
         }
     }
 
-    private func fixture() throws -> Fixture {
+    private func fixture(baseCurrency: String = "VND") throws -> Fixture {
         let unit = TradeCore.Unit(name: "Thùng", factor: 12)
         let product = Product(code: "D01", name: "Đèn điện", packages: [unit])
         let supplier = Partner(side: .purchase, name: "Nhà cung cấp A")
         let customer = Partner(side: .sale, name: "Khách A", tier: .wholesale)
-        let fund = Fund(name: "Tiền mặt", opening: 1000)
-        var ledger = Ledger()
+        let fund = Fund(name: "Tiền mặt", opening: 1000, currency: baseCurrency)
+        var ledger = Ledger(baseCurrency: baseCurrency)
         try ledger.saveProduct(product, at: date)
         try ledger.savePartner(supplier, at: date)
         try ledger.savePartner(customer, at: date)

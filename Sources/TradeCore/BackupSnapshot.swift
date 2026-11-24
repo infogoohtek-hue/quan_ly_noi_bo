@@ -2,7 +2,7 @@
 import Foundation
 
 public struct LedgerSnapshot: Codable, Sendable {
-    public static let currentVersion = 2
+    public static let currentVersion = 3
     public let version: Int
     public let exportedAt: Date
     public let ledger: Ledger
@@ -16,7 +16,7 @@ public struct LedgerSnapshot: Codable, Sendable {
     public static func read(_ data: Data) throws -> Self {
         let decoder = JSONDecoder()
         let version = try decoder.decode(Version.self, from: data).version
-        try require(version == 1 || version == currentVersion, "Phiên bản dữ liệu này cần một phiên bản ứng dụng tương thích.")
+        try require((1...currentVersion).contains(version), "Phiên bản dữ liệu này cần một phiên bản ứng dụng tương thích.")
         let snapshot = try decoder.decode(Self.self, from: data)
         try snapshot.ledger.validateStorage()
         return snapshot
@@ -29,6 +29,11 @@ public struct LedgerSnapshot: Codable, Sendable {
 
 extension Ledger {
     public func validateStorage() throws {
+        try require(["CNY", "VND"].contains(baseCurrency), "Tiền hạch toán không hợp lệ.")
+        for fund in funds {
+            try require(supportedCurrencies.contains(fund.currency) && !fund.opening.isNaN &&
+                        abs(fund.opening) <= BusinessFormat.maxLineAmount && fund.opening == roundMoney(fund.opening), "Dữ liệu quỹ không hợp lệ.")
+        }
         try require(
             Set(products.map(\.id)).count == products.count &&
             Set(partners.map(\.id)).count == partners.count &&
@@ -52,6 +57,8 @@ extension Ledger {
         var convertedPurchases = Set<UUID>()
 
         for product in products {
+            try require(baseCurrency == "VND" || product.prices.allSatisfy { supportedCurrencies.contains($0.currency) },
+                        "Tiền tệ bảng giá không hợp lệ.")
             try require(product.baseUnit.factor == 1 && product.packages.allSatisfy { (2...1_000_000).contains($0.factor) },
                         "Dữ liệu có quy cách đóng gói không hợp lệ.")
         }
@@ -106,8 +113,13 @@ extension Ledger {
         for document in cash {
             try require(fundsByID.contains(document.fundID) &&
                         (document.partnerID.map { partnersByID.contains($0) } ?? (document.kind.partnerSide == nil)) &&
-                        !document.amount.isNaN && document.amount > 0 && document.amount <= BusinessFormat.maxLineAmount,
+                        !document.amount.isNaN && document.amount > 0 && document.amount <= BusinessFormat.maxLineAmount &&
+                        document.amount == roundMoney(document.amount),
                         "Dữ liệu có phiếu thu chi không hợp lệ.")
+            guard let fund = funds.first(where: { $0.id == document.fundID }) else { throw BusinessError("Thiếu quỹ.") }
+            _ = try currencyAndRate(document.currency, document.rate)
+            try require(document.currency == fund.currency && document.convertedAmount > 0 &&
+                        document.convertedAmount <= BusinessFormat.maxLineAmount, "Tiền tệ hoặc tỷ giá thu chi không hợp lệ.")
         }
         _ = try inventory()
     }
@@ -136,13 +148,13 @@ extension Ledger {
                     throw BusinessError("Hóa đơn bán thiếu hoặc không khớp hóa đơn mua tham chiếu.")
                 }
                 for (original, sold) in zip(purchase.lines, invoice.lines) {
-                    let expected = try original.repriced(at: sold.unitPrice, rate: invoice.rate)
+                    let expected = try original.repriced(at: sold.unitPrice, rate: invoice.rate, scale: moneyScale)
                     try require(sold == expected, "Dòng hàng bán không khớp hóa đơn mua hoặc tỷ giá bán.")
                 }
                 if invoice.cancellation == nil { try validateConversion(purchase, in: &converted) }
             } else {
                 for line in invoice.lines {
-                    let expected = try line.repriced(at: line.unitPrice, rate: invoice.rate)
+                    let expected = try line.repriced(at: line.unitPrice, rate: invoice.rate, scale: moneyScale)
                     try require(line.amount == expected.amount, "Thành tiền không khớp đơn giá hoặc tỷ giá mua.")
                 }
                 purchases[invoice.id] = invoice

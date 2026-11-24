@@ -4,13 +4,13 @@ import Foundation
 extension Ledger {
     public mutating func postCash(
         kind: CashKind, fundID: UUID, partnerID: UUID?, amount: Decimal,
-        date: Date, memo: String, at: Date = .now
+        date: Date, memo: String, rate: Decimal = 1, at: Date = .now
     ) throws {
         guard let fund = funds.first(where: { $0.id == fundID && $0.archivedAt == nil }) else {
             throw BusinessError("Chọn tài khoản quỹ đang hoạt động.")
         }
-        try require(!amount.isNaN && amount > 0 && amount <= BusinessFormat.maxLineAmount && amount == BusinessFormat.roundVND(amount),
-                    "Nhập số tiền VND nguyên lớn hơn 0.")
+        try require(!amount.isNaN && amount > 0 && amount <= BusinessFormat.maxLineAmount && amount == roundMoney(amount),
+                    "Nhập số tiền lớn hơn 0, tối đa 2 số lẻ với CNY/USD.")
         try require(Calendar.current.startOfDay(for: date) <= Calendar.current.startOfDay(for: at), "Ngày thu chi phải từ hôm nay trở về trước.")
         let partner: Partner?
         if let side = kind.partnerSide {
@@ -20,11 +20,18 @@ extension Ledger {
             partner = nil
             try require(!BusinessFormat.cleaned(memo).isEmpty, "Nhập nội dung khoản thu hoặc chi.")
         }
-        let document = CashDocument(
+        _ = try currencyAndRate(fund.currency, rate)
+        let converted = roundMoney(amount * rate)
+        try require(!converted.isNaN && converted > 0 && converted <= BusinessFormat.maxLineAmount, "Số tiền quy đổi vượt giới hạn hoặc quá nhỏ.")
+        var document = CashDocument(
             id: UUID(), number: number(kind.isInflow ? "PT" : "PC", cash.count + 1), kind: kind,
             partnerID: partner?.id, partnerName: partner?.name, fundID: fund.id, fundName: fund.name,
             amount: amount, memo: BusinessFormat.cleaned(memo), date: date
         )
+        if baseCurrency != "VND" {
+            document.currencyCode = fund.currency
+            document.exchangeRate = rate
+        }
         cash.append(document)
         log("Chốt phiếu \(kind.isInflow ? "thu" : "chi")", document.number, at: at)
     }
@@ -54,9 +61,9 @@ extension Ledger {
             guard let partnerID = document.partnerID else { continue }
             switch document.kind {
             case .customerPayment, .supplierPayment:
-                result[partnerID, default: 0] -= document.amount
+                result[partnerID, default: 0] -= document.convertedAmount
             case .customerRefund, .supplierRefund:
-                result[partnerID, default: 0] += document.amount
+                result[partnerID, default: 0] += document.convertedAmount
             default: break
             }
         }
@@ -98,10 +105,10 @@ extension Ledger {
             }
         }
         for document in cash where document.cancellation == nil && start <= document.date && document.date < end {
-            if document.kind.isInflow { result.cashIn += document.amount }
-            else { result.cashOut += document.amount }
-            if document.kind == .operatingIn { result.operatingIn += document.amount }
-            if document.kind == .operatingOut { result.operatingOut += document.amount }
+            if document.kind.isInflow { result.cashIn += document.convertedAmount }
+            else { result.cashOut += document.convertedAmount }
+            if document.kind == .operatingIn { result.operatingIn += document.convertedAmount }
+            if document.kind == .operatingOut { result.operatingOut += document.convertedAmount }
         }
         return result
     }

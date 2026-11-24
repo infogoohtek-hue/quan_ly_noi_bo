@@ -27,6 +27,7 @@ extension Ledger {
         for index in product.prices.indices {
             var rule = product.prices[index]
             rule.currency = try BusinessFormat.currency(rule.currency)
+            try require(baseCurrency == "VND" || supportedCurrencies.contains(rule.currency), "Bảng giá chỉ hỗ trợ CNY hoặc USD.")
             let key = rule.tier.rawValue + rule.unitID.uuidString + rule.currency
             try require(priceKeys.insert(key).inserted && priceIDs.insert(rule.id).inserted, "Trùng nhóm giá, quy cách và tiền tệ.")
             try require(unitIDs.contains(rule.unitID) && !rule.price.isNaN && rule.price >= 0 && rule.price <= BusinessFormat.maxPrice, "Kiểm tra quy cách và đơn giá trong bảng giá.")
@@ -79,14 +80,15 @@ extension Ledger {
         fund.name = BusinessFormat.cleaned(fund.name)
         fund.archivedAt = nil
         try require(!fund.name.isEmpty, "Nhập tên quỹ.")
-        try require(!fund.opening.isNaN && abs(fund.opening) <= BusinessFormat.maxLineAmount && fund.opening == BusinessFormat.roundVND(fund.opening), "Nhập số dư đầu kỳ bằng VND nguyên.")
+        try require(!fund.opening.isNaN && abs(fund.opening) <= BusinessFormat.maxLineAmount && fund.opening == roundMoney(fund.opening), "Nhập số dư đầu kỳ hợp lệ (tối đa 2 số lẻ với CNY/USD).")
+        try require(baseCurrency == "VND" ? fund.currency == "VND" : supportedCurrencies.contains(fund.currency), "Chọn tiền tệ được hỗ trợ cho quỹ.")
         let key = BusinessFormat.searchKey(fund.name)
         try require(!funds.contains { $0.id != fund.id && BusinessFormat.searchKey($0.name) == key }, "Tên quỹ đã được sử dụng.")
         if let index = funds.firstIndex(where: { $0.id == fund.id }) {
             let old = funds[index]
             try require(old.archivedAt == nil, "Quỹ đã ngừng sử dụng.")
             if cash.contains(where: { $0.fundID == fund.id }) {
-                try require(old.opening == fund.opening && old.kind == fund.kind, "Quỹ đã có giao dịch. Giữ nguyên loại quỹ và số dư đầu kỳ.")
+                try require(old.opening == fund.opening && old.kind == fund.kind && old.currency == fund.currency, "Quỹ đã có giao dịch. Giữ nguyên loại quỹ và số dư đầu kỳ.")
             }
             funds[index] = fund
             log("Sửa quỹ", fund.name, at: at)

@@ -80,7 +80,7 @@ struct FinanceView: View {
                 } label: {
                     let caption = document.cancellation == nil ? document.kind.label : "Đã hủy"
                     EntryRow(title: document.partnerName ?? document.memo, subtitle: document.number + " · " + caption,
-                             value: Theme.money(document.kind.isInflow ? document.amount : -document.amount),
+                             value: Theme.money(document.kind.isInflow ? document.amount : -document.amount, currency: document.currency),
                              icon: document.kind.isInflow ? "arrow.down.left" : "arrow.up.right")
                 }
             }
@@ -99,8 +99,8 @@ struct FinanceView: View {
                 NavigationLink {
                     FundDetail(id: account.id)
                 } label: {
-                    EntryRow(title: account.name, subtitle: account.archivedAt == nil ? account.kind.label : "Đã ngừng sử dụng",
-                             value: Theme.money(store.ledger.fundBalance(account.id)),
+                    EntryRow(title: account.name, subtitle: (account.archivedAt == nil ? account.kind.label : "Đã ngừng sử dụng") + " · " + account.currency,
+                             value: Theme.money(store.ledger.fundBalance(account.id), currency: account.currency),
                              icon: account.kind == .cash ? "banknote" : "building.columns")
                 }
             }
@@ -142,7 +142,7 @@ struct DebtSections: View {
                         NavigationLink {
                             PartnerDetail(id: partner.id)
                         } label: {
-                            EntryRow(title: partner.name, subtitle: label, value: Theme.money(abs(balance)), icon: "person.crop.circle")
+                            EntryRow(title: partner.name, subtitle: label, value: Theme.money(abs(balance), currency: store.ledger.baseCurrency), icon: "person.crop.circle")
                         }
                     }
                 }
@@ -161,6 +161,7 @@ struct CashEditor: View {
     @State private var memo = ""
     @State private var addFund = false
     @State private var addPartner = false
+    @State private var rateText = ""
 
     var body: some View {
         let accounts = store.ledger.funds.filter { $0.archivedAt == nil }
@@ -170,8 +171,9 @@ struct CashEditor: View {
                 DatePicker("Ngày giao dịch", selection: $date, in: ...Date.now, displayedComponents: .date)
                 Picker("Tài khoản quỹ", selection: $fundID) {
                     Text("Chọn quỹ").tag(nil as UUID?)
-                    ForEach(accounts) { Text($0.name).tag($0.id as UUID?) }
+                    ForEach(accounts) { Text($0.name + " · " + $0.currency).tag($0.id as UUID?) }
                 }
+                .onChange(of: fundID) { _, _ in rateText = ""; amount = "" }
                 Button("Thêm tài khoản quỹ", systemImage: "plus") { addFund = true }
                 if let side = kind.partnerSide {
                     Picker(side.partnerLabel, selection: $partnerID) {
@@ -182,10 +184,20 @@ struct CashEditor: View {
                     }
                     Button("Thêm \(side.partnerLabel.lowercased())", systemImage: "plus") { addPartner = true }
                 }
-                LabeledContent("Số tiền VND") {
-                    TextField("0", text: $amount).keyboardType(.numberPad)
+                let currency = accounts.first { $0.id == fundID }?.currency ?? store.ledger.baseCurrency
+                LabeledContent("Số tiền \(currency)") {
+                    TextField("0", text: $amount).keyboardType(.decimalPad)
                         .multilineTextAlignment(.trailing)
-                        .accessibilityLabel("Số tiền VND")
+                        .accessibilityLabel("Số tiền \(currency)")
+                }
+                if currency != store.ledger.baseCurrency {
+                    LabeledContent("1 \(currency) = (\(store.ledger.baseCurrency))") {
+                        TextField("Nhập tỷ giá", text: $rateText).keyboardType(.decimalPad)
+                            .multilineTextAlignment(.trailing)
+                    }
+                    if let value = BusinessFormat.parseDecimal(amount), let rate = BusinessFormat.parseDecimal(rateText) {
+                        LabeledContent("Quy đổi", value: Theme.money(store.ledger.roundMoney(value * rate), currency: store.ledger.baseCurrency))
+                    }
                 }
             }
             Section("Nội dung") {
@@ -201,10 +213,14 @@ struct CashEditor: View {
 
     private func save() throws {
         guard let fundID, let value = BusinessFormat.parseDecimal(amount) else {
-            throw BusinessError("Chọn tài khoản quỹ và nhập số tiền VND.")
+            throw BusinessError("Chọn tài khoản quỹ và nhập số tiền.")
+        }
+        let currency = store.ledger.funds.first { $0.id == fundID }?.currency
+        guard let rate = currency == store.ledger.baseCurrency ? Decimal(1) : BusinessFormat.parseDecimal(rateText) else {
+            throw BusinessError("Nhập tỷ giá quy đổi của quỹ.")
         }
         let tradingDate = Calendar.current.startOfDay(for: date)
-        try store.apply { try $0.postCash(kind: kind, fundID: fundID, partnerID: partnerID, amount: value, date: tradingDate, memo: memo) }
+        try store.apply { try $0.postCash(kind: kind, fundID: fundID, partnerID: partnerID, amount: value, date: tradingDate, memo: memo, rate: rate) }
     }
 }
 
@@ -220,7 +236,11 @@ struct CashDetail: View {
                     LabeledContent("Tài khoản quỹ", value: document.fundName)
                     LabeledContent("Ngày giao dịch", value: Theme.date(document.date))
                     if let name = document.partnerName { LabeledContent("Đối tác", value: name) }
-                    LabeledContent("Số tiền", value: Theme.money(document.amount))
+                    LabeledContent("Số tiền", value: Theme.money(document.amount, currency: document.currency))
+                    if document.currency != store.ledger.baseCurrency {
+                        LabeledContent("Tỷ giá \(store.ledger.baseCurrency)", value: BusinessFormat.decimalInput(document.rate))
+                        LabeledContent("Quy đổi", value: Theme.money(document.convertedAmount, currency: store.ledger.baseCurrency))
+                    }
                     if !document.memo.isEmpty { Text(document.memo) }
                 }
                 if let cancellation = document.cancellation {
@@ -262,6 +282,10 @@ struct FundEditor: View {
                     ForEach(FundKind.allCases, id: \.self) { Text($0.label).tag($0) }
                 }
                 .disabled(used)
+                Picker("Tiền tệ", selection: $fund.currency) {
+                    ForEach(store.ledger.supportedCurrencies, id: \.self) { Text($0).tag($0) }
+                }
+                .disabled(used)
                 LabeledContent("Số dư đầu kỳ") {
                     TextField("0", text: $opening).keyboardType(.numbersAndPunctuation)
                         .multilineTextAlignment(.trailing)
@@ -269,7 +293,7 @@ struct FundEditor: View {
                         .disabled(used)
                 }
             } footer: {
-                Text("Nhập số dư ban đầu bằng VND trước khi lập phiếu cho tài khoản.")
+                Text("Nhập số dư ban đầu bằng \(fund.currency). Quỹ đã có giao dịch không đổi tiền tệ.")
             }
         }
     }
@@ -296,10 +320,11 @@ struct FundDetail: View {
             let end = Calendar.current.date(byAdding: .day, value: 1, to: start) ?? cutoff
             List {
                 Section("Số dư") {
-                    LabeledContent("Số dư đầu kỳ", value: Theme.money(fund.opening))
-                    LabeledContent("Số dư hiện tại", value: Theme.money(store.ledger.fundBalance(id)))
+                    LabeledContent("Tiền tệ", value: fund.currency)
+                    LabeledContent("Số dư đầu kỳ", value: Theme.money(fund.opening, currency: fund.currency))
+                    LabeledContent("Số dư hiện tại", value: Theme.money(store.ledger.fundBalance(id), currency: fund.currency))
                     DatePicker("Ngày đối soát", selection: $cutoff, in: ...Date.now, displayedComponents: .date)
-                    LabeledContent("Số dư cuối ngày", value: Theme.money(store.ledger.fundBalance(id, through: end)))
+                    LabeledContent("Số dư cuối ngày", value: Theme.money(store.ledger.fundBalance(id, through: end), currency: fund.currency))
                 }
                 Section("Chứng từ đến ngày đối soát") {
                     ForEach(store.ledger.cash.reversed().filter { $0.fundID == id && $0.date < end }) { document in
@@ -307,7 +332,7 @@ struct FundDetail: View {
                             CashDetail(id: document.id)
                         } label: {
                             EntryRow(title: document.number, subtitle: document.cancellation == nil ? document.kind.label : "Đã hủy",
-                                     value: Theme.money(document.kind.isInflow ? document.amount : -document.amount))
+                                     value: Theme.money(document.kind.isInflow ? document.amount : -document.amount, currency: document.currency))
                         }
                     }
                 }

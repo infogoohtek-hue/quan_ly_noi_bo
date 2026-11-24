@@ -15,6 +15,9 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Test accounting and currency migration
+        run: swift test
+
       - name: Build for physical iPhone
         run: |
           xcodebuild -version

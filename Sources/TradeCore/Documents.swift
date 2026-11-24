@@ -44,10 +44,10 @@ public struct TradeLine: Codable, Identifiable, Equatable, Sendable {
     public var displayName: String { BusinessFormat.bilingualName(productName, translatedProductName) }
     public var amountInCurrency: Decimal { unitPrice * Decimal(quantity) }
 
-    func repriced(at unitPrice: Decimal, rate: Decimal) throws -> Self {
+    func repriced(at unitPrice: Decimal, rate: Decimal, scale: Int = 2) throws -> Self {
         var line = self
         line.unitPrice = unitPrice
-        line.amount = try BusinessFormat.lineAmount(price: unitPrice, quantity: quantity, rate: rate, productName: productName)
+        line.amount = try BusinessFormat.lineAmount(price: unitPrice, quantity: quantity, rate: rate, productName: productName, scale: scale)
         return line
     }
 }
@@ -143,6 +143,11 @@ public struct CashDocument: Codable, Identifiable, Equatable, Sendable {
     public let fundID: UUID
     public let fundName: String
     public let amount: Decimal
+    public var exchangeRate: Decimal? = nil
+    public var rate: Decimal { exchangeRate ?? 1 }
+    public var currencyCode: String? = nil
+    public var currency: String { currencyCode ?? "VND" }
+    public var convertedAmount: Decimal { BusinessFormat.round(amount * rate, scale: currencyCode == nil ? 0 : 2) }
     public let memo: String
     public let date: Date
     public var cancellation: Cancellation?

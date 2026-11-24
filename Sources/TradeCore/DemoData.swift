@@ -26,31 +26,33 @@ extension Ledger {
         let customer = Partner(side: .sale, name: "Cửa hàng Hoàng Gia · Mẫu " + suffix)
         try savePartner(supplier, at: date)
         try savePartner(customer, at: date)
-        let fund = Fund(name: "Quỹ tiền mặt · Mẫu " + suffix, opening: 5_000_000)
+        let legacy = baseCurrency == "VND"
+        let usdRate: Decimal = legacy ? 25_000 : 7
+        let fund = Fund(name: "Quỹ tiền mặt · Mẫu " + suffix, opening: legacy ? 5_000_000 : 1_400, currency: baseCurrency)
         try saveFund(fund, at: date)
 
-        try postPurchaseInvoice(supplierID: supplier.id, currency: "USD", rate: 25_000,
+        try postPurchaseInvoice(supplierID: supplier.id, currency: "USD", rate: usdRate,
                                 lines: [LineInput(productID: lamp.id, unitID: lamp.baseUnit.id, quantity: 100, unitPrice: 2)],
                                 memo: "Dữ liệu mẫu · Lô đèn đã nhập kho", at: date)
         guard let receiptSource = invoices.last else { throw BusinessError("Không tạo được hóa đơn mẫu.") }
         try postReceipt(fromPurchaseInvoice: receiptSource.id, at: date)
-        try postStock(side: .sale, partnerID: customer.id, currency: "VND", rate: 1,
-                      lines: [LineInput(productID: lamp.id, unitID: lamp.baseUnit.id, quantity: 20, unitPrice: 80_000)],
+        try postStock(side: .sale, partnerID: customer.id, currency: baseCurrency, rate: 1,
+                      lines: [LineInput(productID: lamp.id, unitID: lamp.baseUnit.id, quantity: 20, unitPrice: legacy ? 80_000 : 22)],
                       memo: "Dữ liệu mẫu · Giao 20 đèn LED", at: date)
 
-        try postPurchaseInvoice(supplierID: supplier.id, currency: "USD", rate: 25_000,
+        try postPurchaseInvoice(supplierID: supplier.id, currency: "USD", rate: usdRate,
                                 lines: [LineInput(productID: cable.id, unitID: cable.baseUnit.id, quantity: 50, unitPrice: 1)],
                                 memo: "Dữ liệu mẫu · Lô cáp bán trực tiếp", at: date)
         guard let saleSource = invoices.last, let saleLine = saleSource.lines.first else {
             throw BusinessError("Không tạo được hóa đơn mẫu.")
         }
-        try postSaleInvoice(from: saleSource.id, customerID: customer.id, currency: "USD", rate: 25_500,
-                            prices: [saleLine.id: 2], memo: "Dữ liệu mẫu · Lợi nhuận 1.300.000 VND", at: date)
+        try postSaleInvoice(from: saleSource.id, customerID: customer.id, currency: "USD", rate: legacy ? 25_500 : 7,
+                            prices: [saleLine.id: 2], memo: "Dữ liệu mẫu · Lợi nhuận minh họa", at: date)
 
-        try postPurchaseInvoice(supplierID: supplier.id, currency: "CNY", rate: 3_500,
+        try postPurchaseInvoice(supplierID: supplier.id, currency: "CNY", rate: legacy ? 3_500 : 1,
                                 lines: [LineInput(productID: charger.id, unitID: charger.baseUnit.id, quantity: 30, unitPrice: 15)],
                                 memo: "Dữ liệu mẫu · Dùng để quay thao tác lập phiếu nhập kho", at: date)
-        try postPurchaseInvoice(supplierID: supplier.id, currency: "USD", rate: 25_000,
+        try postPurchaseInvoice(supplierID: supplier.id, currency: "USD", rate: usdRate,
                                 lines: [
                                     LineInput(productID: lamp.id, unitID: lamp.baseUnit.id, quantity: 10, unitPrice: 2),
                                     LineInput(productID: cable.id, unitID: cable.baseUnit.id, quantity: 20, unitPrice: 1)

@@ -10,6 +10,7 @@ import UserNotifications
 @Model
 final class LedgerRecord {
     var contents: Data
+    var contentsBeforeCNY: Data?
 
     init(contents: Data) {
         self.contents = contents
@@ -22,6 +23,8 @@ final class AppStore: ObservableObject {
     @Published private(set) var isReady = false
     @Published private(set) var storageError: String?
     @Published private(set) var reminderStatus: ReminderStatus = .unknown
+    @Published private(set) var viewingOriginalVND = false
+    var hasOriginalVND: Bool { record?.contentsBeforeCNY != nil }
 
     private var container: ModelContainer?
     private var record: LedgerRecord?
@@ -60,17 +63,41 @@ final class AppStore: ObservableObject {
     }
 
     func apply(_ change: (inout Ledger) throws -> Void) throws {
+        guard ledger.baseCurrency == "CNY" && !viewingOriginalVND else {
+            throw BusinessError("Sổ VND được giữ để đối chiếu. Hãy chuyển sang CNY trong Cài đặt trước khi thêm hoặc sửa dữ liệu.")
+        }
         var next = ledger
         try change(&next)
         try persist(next)
     }
 
-    private func persist(_ next: Ledger) throws {
+    func convertToCNY(vndPerCNY rate: Decimal) throws {
+        guard !viewingOriginalVND else { throw BusinessError("Hãy quay về sổ hiện tại trước khi chuyển đổi.") }
+        let next = try ledger.convertedToCNY(vndPerCNY: rate)
+        try persist(next, preservingOriginal: true)
+    }
+
+    func showOriginalVND(_ original: Bool) throws {
+        guard let record else { throw BusinessError("Không có bản dữ liệu gốc.") }
+        let selected: Data? = original ? record.contentsBeforeCNY : record.contents
+        guard let data = selected else {
+            throw BusinessError("Không có bản dữ liệu gốc.")
+        }
+        ledger = try LedgerSnapshot.read(DeviceStoreEncryption.open(data)).ledger
+        viewingOriginalVND = original
+    }
+
+    private func persist(_ next: Ledger, preservingOriginal: Bool = false) throws {
         guard let container else { throw BusinessError("Kho dữ liệu chưa sẵn sàng.") }
+        try next.validateStorage()
         let snapshot = try JSONEncoder().encode(LedgerSnapshot(ledger: next))
         let data = try DeviceStoreEncryption.seal(snapshot, createKey: record == nil)
         let context = container.mainContext
         let target = record ?? LedgerRecord(contents: data)
+        if preservingOriginal {
+            guard target.contentsBeforeCNY == nil else { throw BusinessError("Đã có bản gốc trước chuyển đổi.") }
+            target.contentsBeforeCNY = target.contents
+        }
         if record == nil { context.insert(target) }
         else { target.contents = data }
         do {
@@ -89,6 +116,7 @@ final class AppStore: ObservableObject {
     }
 
     func restore(_ snapshot: LedgerSnapshot) throws {
+        guard !viewingOriginalVND else { throw BusinessError("Quay về sổ CNY hiện tại trước khi khôi phục.") }
         guard canRestore else { throw BusinessError("Chỉ khôi phục vào ứng dụng chưa có dữ liệu nghiệp vụ.") }
         var next = snapshot.ledger
         next.recordRestore()
@@ -97,7 +125,7 @@ final class AppStore: ObservableObject {
     }
 
     func refreshReminders(requestPermission: Bool = false) {
-        guard isReady else { return }
+        guard isReady && !viewingOriginalVND else { return }
         let previous = reminderWork
         reminderWork = Task { [weak self] in
             await previous?.value

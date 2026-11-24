@@ -99,7 +99,7 @@ struct CatalogView: View {
                     PartnerDetail(id: partner.id)
                 } label: {
                     EntryRow(title: partner.name, subtitle: partner.archivedAt != nil ? "Đã ngừng sử dụng" : (side == .sale ? partner.tier.label : partner.contact),
-                             value: Theme.money(debts[partner.id] ?? 0), icon: "person.crop.circle")
+                             value: Theme.money(debts[partner.id] ?? 0, currency: store.ledger.baseCurrency), icon: "person.crop.circle")
                 }
             }
         }
@@ -258,9 +258,9 @@ struct ProductEditor: View {
                             ForEach(packages) { Text($0.name.isEmpty ? "Quy cách mới" : $0.name).tag($0.id) }
                         }
                         TextField("Đơn giá", text: $price.price).keyboardType(.decimalPad)
-                        TextField("Tiền tệ, ví dụ CNY", text: $price.currency)
-                            .textInputAutocapitalization(.characters)
-                            .autocorrectionDisabled()
+                        Picker("Tiền tệ", selection: $price.currency) {
+                            ForEach(store.ledger.supportedCurrencies, id: \.self) { Text($0).tag($0) }
+                        }
                     }
                     .padding(.vertical, 5)
                 }
@@ -337,7 +337,7 @@ struct PartnerDetail: View {
                     LabeledContent("Loại", value: partner.side.partnerLabel)
                     if !partner.contact.isEmpty { LabeledContent("Liên hệ", value: partner.contact) }
                     if partner.side == .sale { LabeledContent("Nhóm khách hàng", value: partner.tier.label) }
-                    LabeledContent(debtLabel(partner.side, debt: debt), value: Theme.money(abs(debt)))
+                    LabeledContent(debtLabel(partner.side, debt: debt), value: Theme.money(abs(debt), currency: store.ledger.baseCurrency))
                 }
                 let invoices = store.ledger.invoices.reversed().filter { $0.partnerID == id }
                 if !invoices.isEmpty {
@@ -356,7 +356,7 @@ struct PartnerDetail: View {
                         NavigationLink {
                             StockDetail(id: document.id)
                         } label: {
-                            EntryRow(title: document.number, subtitle: document.cancellation == nil ? document.kind.label : "Đã hủy", value: Theme.money(document.total))
+                            EntryRow(title: document.number, subtitle: document.cancellation == nil ? document.kind.label : "Đã hủy", value: Theme.money(document.total, currency: store.ledger.baseCurrency))
                         }
                     }
                 }
@@ -365,7 +365,7 @@ struct PartnerDetail: View {
                         NavigationLink {
                             CashDetail(id: document.id)
                         } label: {
-                            EntryRow(title: document.number, subtitle: document.cancellation == nil ? document.kind.label : "Đã hủy", value: Theme.money(document.amount))
+                            EntryRow(title: document.number, subtitle: document.cancellation == nil ? document.kind.label : "Đã hủy", value: Theme.money(document.amount, currency: store.ledger.baseCurrency))
                         }
                     }
                 }

@@ -64,7 +64,7 @@ extension Ledger {
             let filled = fulfillment(on: orderID, lineID: terms.id)
             let remaining = terms.quantity - filled.quantity
             try require(input.quantity <= remaining, "Số lượng \(terms.productName) vượt phần còn lại của đơn.")
-            let amount = BusinessFormat.share(terms.amount - filled.amount, quantity: input.quantity, of: remaining)
+            let amount = BusinessFormat.share(terms.amount - filled.amount, quantity: input.quantity, of: remaining, scale: moneyScale)
             return try movementLine(terms, quantity: input.quantity, amount: amount, kind: kind, orderLineID: terms.id, inventory: &inventory)
         }
         appendStock(kind: kind, partnerID: order.partnerID, partnerName: order.partnerName,
@@ -118,7 +118,7 @@ extension Ledger {
             let amount: Decimal
             if kind == .customerReturn {
                 slices = try customerReturnSlices(from: line, previous: prior, quantity: baseQuantity)
-                amount = BusinessFormat.share(availableAmount, quantity: input.quantity, of: remaining)
+                amount = BusinessFormat.share(availableAmount, quantity: input.quantity, of: remaining, scale: moneyScale)
             } else {
                 slices = try inventory.allocate(productID: line.terms.productID, quantity: baseQuantity, from: line.id)
                 amount = slices.reduce(0) { $0 + $1.cost }
@@ -144,7 +144,7 @@ extension Ledger {
             guard available > 0 else { continue }
             let count = min(remaining, available)
             let availableCost = slice.cost - used.reduce(0) { $0 + $1.cost }
-            let cost = BusinessFormat.share(availableCost, quantity: count, of: available)
+            let cost = BusinessFormat.share(availableCost, quantity: count, of: available, scale: moneyScale)
             result.append(CostSlice(lot: slice.lot, receiptLineID: slice.receiptLineID, quantity: count, cost: cost))
             remaining -= count
             if remaining == 0 { return result }

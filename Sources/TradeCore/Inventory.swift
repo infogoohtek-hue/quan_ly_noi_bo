@@ -2,6 +2,7 @@
 import Foundation
 
 struct Inventory {
+    let moneyScale: Int
     struct Lot {
         let receiptLineID: UUID
         var quantity: Int
@@ -49,6 +50,16 @@ struct Inventory {
         lots[slice.lot] = lot
     }
 
+    mutating func revalueAndConsume(_ original: CostSlice, productID: UUID) throws -> CostSlice {
+        guard let lot = lots[original.lot], lot.quantity >= original.quantity else {
+            throw BusinessError("Không đối chiếu được lô giá vốn khi chuyển tiền tệ.")
+        }
+        let cost = BusinessFormat.share(lot.cost, quantity: original.quantity, of: lot.quantity, scale: moneyScale)
+        let slice = CostSlice(lot: original.lot, receiptLineID: original.receiptLineID, quantity: original.quantity, cost: cost)
+        try consume(slice, productID: productID)
+        return slice
+    }
+
     mutating func allocate(productID: UUID, quantity: Int, from receiptLineID: UUID? = nil) throws -> [CostSlice] {
         var remaining = quantity
         var slices: [CostSlice] = []
@@ -56,7 +67,7 @@ struct Inventory {
             guard let lot = lots[key], lot.quantity > 0,
                   receiptLineID == nil || lot.receiptLineID == receiptLineID else { continue }
             let count = min(remaining, lot.quantity)
-            let cost = BusinessFormat.share(lot.cost, quantity: count, of: lot.quantity)
+            let cost = BusinessFormat.share(lot.cost, quantity: count, of: lot.quantity, scale: moneyScale)
             let slice = CostSlice(lot: key, receiptLineID: lot.receiptLineID, quantity: count, cost: cost)
             try consume(slice, productID: productID)
             slices.append(slice)
@@ -70,7 +81,7 @@ struct Inventory {
 
 extension Ledger {
     func inventory(excluding id: UUID? = nil) throws -> Inventory {
-        var result = Inventory()
+        var result = Inventory(moneyScale: moneyScale)
         for document in stock where document.cancellation == nil && document.id != id {
             for line in document.lines {
                 if document.kind.isInbound {

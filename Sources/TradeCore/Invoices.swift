@@ -26,7 +26,7 @@ extension Ledger {
         try require(prices.count == purchase.lines.count, "Nhập đơn giá bán cho từng dòng của hóa đơn mua.")
         let lines = try purchase.lines.map { line in
             guard let price = prices[line.id] else { throw BusinessError("Nhập đơn giá bán của \(line.productName).") }
-            return try line.repriced(at: price, rate: rate)
+            return try line.repriced(at: price, rate: rate, scale: moneyScale)
         }
         let invoice = TradeInvoice(
             id: UUID(), number: number("HDB", invoices.count + 1), partnerID: customer?.id, partnerName: customer?.name,

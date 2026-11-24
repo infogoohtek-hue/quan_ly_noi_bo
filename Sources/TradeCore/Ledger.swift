@@ -12,15 +12,20 @@ public struct Ledger: Codable, Equatable, Sendable {
     public internal(set) var notes: [WorkNote] = []
     public internal(set) var audit: [AuditEntry] = []
     public internal(set) var actor = "Chủ cửa hàng"
+    public internal(set) var baseCurrency: String
 
-    public init() {}
+    public init(baseCurrency: String = "CNY") { self.baseCurrency = baseCurrency }
+    public var moneyScale: Int { baseCurrency == "VND" ? 0 : 2 }
+    public var supportedCurrencies: [String] { baseCurrency == "VND" ? ["VND", "CNY", "USD"] : ["CNY", "USD"] }
+    public func roundMoney(_ value: Decimal) -> Decimal { BusinessFormat.round(value, scale: moneyScale) }
 
     private enum CodingKeys: String, CodingKey {
-        case products, partners, funds, orders, invoices, stock, cash, notes, audit, actor
+        case products, partners, funds, orders, invoices, stock, cash, notes, audit, actor, baseCurrency
     }
 
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
+        baseCurrency = try values.decodeIfPresent(String.self, forKey: .baseCurrency) ?? "VND"
         products = try values.decode([Product].self, forKey: .products)
         partners = try values.decode([Partner].self, forKey: .partners)
         funds = try values.decode([Fund].self, forKey: .funds)
@@ -71,7 +76,8 @@ public struct Ledger: Codable, Equatable, Sendable {
     func currencyAndRate(_ currency: String, _ rate: Decimal) throws -> String {
         let code = try BusinessFormat.currency(currency)
         try require(!rate.isNaN && rate > 0 && rate <= BusinessFormat.maxRate, "Tỷ giá phải lớn hơn 0 và không vượt quá 10 triệu.")
-        try require(code != "VND" || rate == 1, "Tỷ giá của VND phải bằng 1.")
+        try require(baseCurrency == "VND" || supportedCurrencies.contains(code), "Chỉ hỗ trợ CNY hoặc USD.")
+        try require(code != baseCurrency || rate == 1, "Tỷ giá của \(baseCurrency) phải bằng 1.")
         return code
     }
 
@@ -85,7 +91,7 @@ public struct Ledger: Codable, Equatable, Sendable {
                 throw BusinessError("Chọn mặt hàng đang hoạt động và đúng quy cách.")
             }
             try require(input.quantity > 0 && input.quantity <= BusinessFormat.maxQuantity / unit.factor, "Số lượng quy đổi của \(product.name) phải từ 1 đến 100 triệu.")
-            let amount = try BusinessFormat.lineAmount(price: input.unitPrice, quantity: input.quantity, rate: rate, productName: product.name)
+            let amount = try BusinessFormat.lineAmount(price: input.unitPrice, quantity: input.quantity, rate: rate, productName: product.name, scale: moneyScale)
             return TradeLine(
                 id: input.id, productID: product.id, productName: product.name,
                 translatedProductName: product.translatedName, productCode: product.code,

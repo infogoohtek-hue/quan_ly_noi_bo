@@ -12,10 +12,6 @@ enum Theme {
     static let hero = Color(red: 0.05, green: 0.21, blue: 0.18)
     static let surface = Color(uiColor: .secondarySystemGroupedBackground)
     static let background = Color(uiColor: .systemGroupedBackground)
-    static let vnd = Decimal.FormatStyle.Currency(code: "VND", locale: Locale(identifier: "vi_VN"))
-
-    static func money(_ amount: Decimal) -> String { amount.formatted(vnd) }
-
     static func money(_ amount: Decimal, currency: String) -> String {
         amount.formatted(.number.locale(Locale(identifier: "vi_VN")).precision(.fractionLength(0...10))) + " " + currency
     }

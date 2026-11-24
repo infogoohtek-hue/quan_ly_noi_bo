@@ -87,16 +87,18 @@ struct OrderPDFFile: FileDocument {
 struct OrderPDFPreview: View {
     let order: TradeOrder
     let status: String
+    let baseCurrency: String
     @Environment(\.dismiss) private var dismiss
     @State private var data: Data
     @State private var exporting = false
     @State private var error: String?
     @State private var language: OrderPDFLanguage = .vietnamese
 
-    init(order: TradeOrder, status: String) {
+    init(order: TradeOrder, status: String, baseCurrency: String) {
         self.order = order
         self.status = status
-        _data = State(initialValue: OrderPDF.make(order: order, status: status))
+        self.baseCurrency = baseCurrency
+        _data = State(initialValue: OrderPDF.make(order: order, status: status, baseCurrency: baseCurrency))
     }
 
     var body: some View {
@@ -117,7 +119,7 @@ struct OrderPDFPreview: View {
                 PDFPages(data: data)
             }
                 .onChange(of: language) { _, selected in
-                    data = OrderPDF.make(order: order, status: status, language: selected)
+                    data = OrderPDF.make(order: order, status: status, language: selected, baseCurrency: baseCurrency)
                 }
                 .navigationTitle("PDF giá đơn hàng")
                 .navigationBarTitleDisplayMode(.inline)
@@ -159,10 +161,10 @@ private struct PDFPages: UIViewRepresentable {
 }
 
 /// A4 with fixed print colors, measured cells and repeating column headings.
-/// All prices use the saved order currency. Only Vietnamese PDFs show VND conversion.
+/// All prices use the saved order currency. Vietnamese USD PDFs show base-currency conversion.
 enum OrderPDF {
-    static func make(order: TradeOrder, status: String, language: OrderPDFLanguage = .vietnamese) -> Data {
-        let layout = Layout(order: order, status: status, language: language)
+    static func make(order: TradeOrder, status: String, language: OrderPDFLanguage = .vietnamese, baseCurrency: String = "CNY") -> Data {
+        let layout = Layout(order: order, status: status, language: language, baseCurrency: baseCurrency)
         let format = UIGraphicsPDFRendererFormat()
         format.documentInfo = [kCGPDFContextTitle as String: "\(language.text("Giá đơn hàng", "订单价格")) \(order.number)",
                                kCGPDFContextCreator as String: "Sổ Xuất Nhập"]
@@ -174,6 +176,7 @@ enum OrderPDF {
         let order: TradeOrder
         let status: String
         let language: OrderPDFLanguage
+        let baseCurrency: String
         let ink = UIColor(red: 0.10, green: 0.17, blue: 0.22, alpha: 1)
         let green = UIColor(red: 0.03, green: 0.34, blue: 0.29, alpha: 1)
         let muted = UIColor(red: 0.40, green: 0.46, blue: 0.49, alpha: 1)
@@ -185,10 +188,11 @@ enum OrderPDF {
         var context: UIGraphicsPDFRendererContext!
         let bottom: CGFloat = 780
 
-        init(order: TradeOrder, status: String, language: OrderPDFLanguage) {
+        init(order: TradeOrder, status: String, language: OrderPDFLanguage, baseCurrency: String) {
             self.order = order
             self.status = status
             self.language = language
+            self.baseCurrency = baseCurrency
         }
 
         func attributes(size: CGFloat, bold: Bool = false, color: UIColor? = nil,
@@ -366,9 +370,11 @@ enum OrderPDF {
             block("\(language.text("Ngày lập", "日期")): \(date) · \(language.text("Trạng thái", "状态")): \(language.status(status))", style: attributes(size: 10, color: muted))
             if language == .chinese {
                 block("币种: \(language.currencyLabel(order.currency))", style: attributes(size: 10, color: muted))
-            } else {
-                block("Tiền tệ: \(order.currency) · Tỷ giá: 1 \(order.currency) = \(number(order.rate)) VND",
+            } else if order.currency != baseCurrency {
+                block("Tiền tệ: \(order.currency) · Tỷ giá: 1 \(order.currency) = \(number(order.rate)) \(baseCurrency)",
                       style: attributes(size: 10, color: muted))
+            } else {
+                block("Tiền tệ: \(order.currency)", style: attributes(size: 10, color: muted))
             }
             y += 10
             if bottom - y < 90 { beginPage() }
@@ -389,8 +395,8 @@ enum OrderPDF {
             text(total, x: 205, y: y + 12, width: 341,
                  style: attributes(size: totalSize, bold: true, color: .white, alignment: .right))
             y += 55
-            if language == .vietnamese && order.currency != "VND" {
-                block("\(language.text("Tổng quy đổi", "折合金额")): \(number(order.total)) VND", style: attributes(size: 10, color: muted, alignment: .right))
+            if language == .vietnamese && order.currency != baseCurrency {
+                block("Tổng quy đổi: \(number(order.total)) \(baseCurrency)", style: attributes(size: 10, color: muted, alignment: .right))
             }
             if !order.memo.isEmpty {
                 if bottom - y < 65 { beginPage() }

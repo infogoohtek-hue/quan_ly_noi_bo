@@ -148,7 +148,7 @@ struct StockView: View {
                 } label: {
                     let status = document.cancellation == nil ? document.kind.label : "Đã hủy"
                     EntryRow(title: document.partnerName, subtitle: document.number + " · " + status,
-                             value: Theme.money(document.total), icon: document.kind.isInbound ? "tray.and.arrow.down" : "tray.and.arrow.up")
+                             value: Theme.money(document.total, currency: store.ledger.baseCurrency), icon: document.kind.isInbound ? "tray.and.arrow.down" : "tray.and.arrow.up")
                 }
             }
         }
@@ -214,10 +214,12 @@ struct OrderDetail: View {
                     LabeledContent(order.side.partnerLabel, value: order.partnerName)
                     LabeledContent("Ngày lập", value: Theme.dateTime(order.createdAt))
                     LabeledContent("Tiền tệ", value: order.currency)
-                    LabeledContent("Tỷ giá VND", value: BusinessFormat.decimalInput(order.rate))
+                    if order.currency != store.ledger.baseCurrency {
+                        LabeledContent("Tỷ giá \(store.ledger.baseCurrency)", value: BusinessFormat.decimalInput(order.rate))
+                    }
                     LabeledContent("Tổng giá trị", value: Theme.money(order.totalInCurrency, currency: order.currency))
-                    if order.currency != "VND" {
-                        LabeledContent("Tổng quy đổi", value: Theme.money(order.total))
+                    if order.currency != store.ledger.baseCurrency {
+                        LabeledContent("Tổng quy đổi", value: Theme.money(order.total, currency: store.ledger.baseCurrency))
                     }
                     if !order.memo.isEmpty { Text(order.memo) }
                 }
@@ -242,7 +244,7 @@ struct OrderDetail: View {
                             } label: {
                                 EntryRow(title: document.number,
                                          subtitle: document.cancellation == nil ? Theme.dateTime(document.postedAt) : "Đã hủy",
-                                         value: Theme.money(document.total))
+                                         value: Theme.money(document.total, currency: store.ledger.baseCurrency))
                             }
                         }
                     }
@@ -264,7 +266,7 @@ struct OrderDetail: View {
                 TradeEditor(entry: order.side == .purchase ? .buyOrder : .sellOrder, order: order, catalog: store.ledger.products)
             }
             .sheet(isPresented: $showPDF) {
-                OrderPDFPreview(order: order, status: store.ledger.orderStatus(order))
+                OrderPDFPreview(order: order, status: store.ledger.orderStatus(order), baseCurrency: store.ledger.baseCurrency)
             }
             .sheet(isPresented: $showFulfill) {
                 let lines = order.lines.map {
@@ -299,9 +301,11 @@ struct StockDetail: View {
                     LabeledContent(document.kind.side.partnerLabel, value: document.partnerName)
                     LabeledContent("Ngày chốt", value: Theme.dateTime(document.postedAt))
                     LabeledContent("Tiền tệ", value: document.currency)
-                    LabeledContent("Tỷ giá VND", value: BusinessFormat.decimalInput(document.rate))
-                    LabeledContent("Tổng giá trị", value: Theme.money(document.total))
-                    if document.kind.side == .sale { LabeledContent("Giá vốn", value: Theme.money(document.cost)) }
+                    if document.currency != store.ledger.baseCurrency {
+                        LabeledContent("Tỷ giá \(store.ledger.baseCurrency)", value: BusinessFormat.decimalInput(document.rate))
+                    }
+                    LabeledContent("Tổng giá trị", value: Theme.money(document.total, currency: store.ledger.baseCurrency))
+                    if document.kind.side == .sale { LabeledContent("Giá vốn", value: Theme.money(document.cost, currency: store.ledger.baseCurrency)) }
                     if !document.memo.isEmpty { Text(document.memo) }
                 }
 
@@ -310,7 +314,7 @@ struct StockDetail: View {
                         let terms = line.terms
                         EntryRow(title: terms.displayName,
                                  subtitle: "\(line.quantity) \(terms.unitName) × \(BusinessFormat.decimalInput(terms.unitPrice)) \(document.currency)",
-                                 value: Theme.money(line.amount))
+                                 value: Theme.money(line.amount, currency: store.ledger.baseCurrency))
                     }
                 }
 
@@ -333,7 +337,7 @@ struct StockDetail: View {
                         } label: {
                             EntryRow(title: returned.number,
                                      subtitle: returned.cancellation == nil ? returned.kind.label : "Đã hủy",
-                                     value: Theme.money(returned.total))
+                                     value: Theme.money(returned.total, currency: store.ledger.baseCurrency))
                         }
                     }
                     if document.orderID == nil && document.originalID == nil && document.purchaseInvoiceID == nil &&

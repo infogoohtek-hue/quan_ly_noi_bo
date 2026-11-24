@@ -51,6 +51,9 @@ final class NotificationDelegate: NSObject, UIApplicationDelegate, UNUserNotific
 }
 
 struct MainTabs: View {
+    @EnvironmentObject private var store: AppStore
+    @State private var migration = false
+    @State private var error: String?
     var body: some View {
         TabView {
             NavigationStack { DashboardView() }
@@ -64,5 +67,24 @@ struct MainTabs: View {
             NavigationStack { NotesView() }
                 .tabItem { Label("Công việc", systemImage: "checklist") }
         }
+        .safeAreaInset(edge: .top) {
+            if store.ledger.baseCurrency == "VND" {
+                HStack {
+                    Text(store.viewingOriginalVND ? "Đang xem sổ VND gốc (chỉ đọc)" : "Sổ cũ dùng VND. Chuyển sang CNY để tiếp tục.")
+                        .font(.caption)
+                    Spacer()
+                    Button(store.viewingOriginalVND ? "Về sổ CNY" : "Chuyển CNY") {
+                        if store.viewingOriginalVND {
+                            do { try store.showOriginalVND(false) } catch { self.error = error.localizedDescription }
+                        } else { migration = true }
+                    }
+                    .font(.caption.weight(.semibold))
+                }
+                .padding(12)
+                .background(.regularMaterial)
+            }
+        }
+        .sheet(isPresented: $migration) { CurrencyMigrationView() }
+        .errorNotice($error)
     }
 }

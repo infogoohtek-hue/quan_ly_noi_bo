@@ -30,31 +30,36 @@ Workflow tạo IPA chưa ký. AltServer ký bằng Apple Account của bạn khi
 
 1. Trong **Danh mục**, tạo hàng hóa, đơn vị cơ sở, quy cách đóng gói, khách hàng và nhà cung cấp. Thiết lập bảng giá theo nhóm khách và quy cách nếu sử dụng giá sỉ/lẻ hoặc giá đại lý.
 2. Trong **Kho**, tạo đơn đặt mua hoặc bán khi cần theo dõi giao nhận. Từ chi tiết đơn, lập phiếu nhập/xuất từng đợt. Có thể lập phiếu kho trực tiếp nếu phát sinh ngoài đơn. Đơn hàng ghi nhận phần chờ nhập hoặc chờ giao, còn phiếu kho ghi nhận biến động tồn và công nợ.
-3. Khi lập phiếu, tìm hàng theo tên hoặc mã. Mở **Gợi ý đơn giá** để chọn giá theo nhóm khách hoặc giá từ chứng từ đã lưu. Chọn tiền tệ và tỷ giá VND trước khi điền đơn giá.
+3. Khi lập phiếu, tìm hàng theo tên hoặc mã. Mở **Gợi ý đơn giá** để chọn giá theo nhóm khách hoặc giá từ chứng từ đã lưu. Chọn CNY hoặc USD; nếu dùng USD, nhập tỷ giá quy đổi về CNY trước khi điền đơn giá.
 4. Trong **Tài chính**, tạo các quỹ tiền mặt và tài khoản ngân hàng, sau đó ghi phiếu thu chi. Chọn đúng loại giao dịch để cập nhật công nợ hoặc báo cáo vận hành. Mở một tài khoản quỹ để đối soát theo ngày.
 5. Mở **Tổng quan → Báo cáo lợi nhuận** để chọn kỳ. Mở **Công việc** để tạo ghi chú và đặt lời nhắc trên iPhone.
 6. Để xử lý hàng trả, mở phiếu nhập/xuất gốc. Chứng từ đã chốt cho phép hủy có lý do và lưu lịch sử thao tác. Nếu hệ thống báo hàng, đối tác hoặc quỹ đã ngừng sử dụng, bật bộ lọc hiện các mục đã ngừng rồi mở lại mục liên quan.
 
-Chứng từ và dòng bảng giá mới mặc định dùng **CNY (Nhân dân tệ)**. Nhập tỷ giá thực tế (1 CNY bằng bao nhiêu VND) trước khi lưu; app không tự gán tỷ giá. Chứng từ cũ giữ nguyên tiền tệ, công nợ và báo cáo vẫn quy đổi về VND.
+Ứng dụng dùng **CNY (Nhân dân tệ)** làm tiền hạch toán. Chứng từ, bảng giá và quỹ mới mặc định CNY, có sẵn lựa chọn **CNY / USD**. CNY có tỷ giá cố định 1 và không cần nhập tỷ giá. Với USD, nhập **1 USD bằng bao nhiêu CNY** theo giao dịch thực tế. Công nợ, giá vốn FIFO và báo cáo tính theo CNY, làm tròn tiền đến 2 số lẻ. Số dư quỹ và phiếu thu chi hiển thị tiền gốc của quỹ; khoản USD được quy đổi CNY để cập nhật công nợ và báo cáo.
 
-Để xuất giá đơn hàng, mở **Kho → Đơn hàng → chọn đơn → Xuất PDF giá đơn hàng**. Xem trước, phóng to để kiểm tra rồi chọn **Lưu PDF** để lưu vào Tệp/iCloud Drive. PDF A4 có thông tin đối tác, trạng thái, bảng hàng, đơn giá và tổng tiền theo tiền tệ của đơn, kèm tổng quy đổi VND. Đơn dài tự chia trang và lặp tiêu đề bảng. PDF thể hiện toàn bộ giá trị đơn, kể cả khi đã giao/nhận một phần; đơn bị hủy có chú thích riêng.
+### Chuyển dữ liệu VND cũ
 
-Trên màn hình xem trước, chọn **Tiếng Việt** hoặc **中文 (Tiếng Trung)**. Tiêu đề, nhãn cột, trạng thái, ngày tháng, định dạng số và các đơn vị thông dụng đổi theo ngôn ngữ đã chọn. Tên hàng tiếng Trung lấy từ **Tên ngoại ngữ** đã lưu cùng dòng đơn hàng; nếu chưa có thì dùng tên gốc. Tên đối tác, ghi chú và đơn vị tùy chỉnh giữ nội dung đã nhập. Tệp lưu có hậu tố **-vi** hoặc **-zh**. Cột SL được mở rộng; số lượng và các ô số tự co cỡ chữ để giữ đầy đủ giá trị trên một dòng.
+Sổ cũ được nhận dạng bằng metadata và vẫn hiển thị VND, không tự đổi nhãn tiền. Chọn **Chuyển CNY** ở đầu màn hình hoặc **Cài đặt → Tiền tệ → Chuyển dữ liệu sang CNY**. Nhập **1 CNY = bao nhiêu VND**, chọn **Kiểm tra và xem trước**, đối chiếu số dư quỹ và công nợ rồi xác nhận. Bản VND gốc được giữ mã hóa trên máy, có thể mở lại ở chế độ chỉ đọc trong Cài đặt và xuất sao lưu có mật khẩu. Nên xuất sao lưu trước khi chuyển. Không ghi dữ liệu mới vào bản VND gốc.
 
-Kiểm tra trên iPhone Simulator trước khi phát hành: tạo đơn mua/bán mới để xác nhận CNY và tỷ giá trống; mở sửa đơn VND/USD cũ để xác nhận tiền tệ, tỷ giá giữ nguyên. Xuất PDF đơn một dòng, đơn 200 dòng, tên hàng song ngữ Việt/Trung dài và ghi chú nhiều trang; kiểm tra dấu tiếng Việt, chữ Trung, ngắt trang, tiêu đề bảng, tổng tiền, rồi lưu và mở lại tệp trong Tệp. Thử cả giao nhận một phần, đơn hủy và hủy hộp thoại lưu.
+Chuyển đổi giữ nguyên số hiệu, ID, ngày, số lượng và trạng thái chứng từ. Giá VND đổi sang CNY theo tỷ giá nhập (giữ tối đa 10 số lẻ cho đơn giá); giá CNY/USD gốc giữ nguyên, tỷ giá USD đổi về CNY. Giá vốn được phân bổ lại theo cùng lô FIFO, bảo toàn phần còn lại khi giao nhận/trả từng phần. Công nợ và báo cáo được tính lại theo các chứng từ đã chuyển. Vì giá CNY gốc được giữ và các khoản được làm tròn 2 số lẻ, kết quả có thể khác phép chia tổng báo cáo VND cho một tỷ giá duy nhất. Bảng giá CNY gốc được ưu tiên nếu trùng nhóm/quy cách với giá VND chuyển đổi. Phiếu thu chi quá nhỏ thành 0 CNY hoặc tiền tệ ngoài VND/CNY/USD sẽ chặn chuyển đổi để đối chiếu, không lưu một phần.
 
-Bản PDF tiếng Trung chỉ hiển thị giá và tổng theo tiền tệ gốc của đơn; CNY được ghi **元**. Không hiển thị tỷ giá hoặc tổng quy đổi VND trên bản tiếng Trung. Bản tiếng Việt vẫn có thông tin quy đổi như trước.
+### Xuất giá đơn hàng
 
-## Chạy thử một giao dịch
+Mở **Kho → Đơn hàng → chọn đơn → Xuất PDF giá đơn hàng**. Chọn **Tiếng Việt** hoặc **中文 (Tiếng Trung)**, xem trước rồi **Lưu PDF** vào Tệp/iCloud Drive. PDF A4 có bảng kẻ cột, tự chia trang và giữ số lượng trên một dòng. Tên hàng tiếng Trung lấy từ **Tên ngoại ngữ** đã lưu cùng dòng đơn; thiếu thì dùng tên gốc. Tên đối tác, ghi chú và đơn vị tùy chỉnh giữ nội dung đã nhập. Tệp có hậu tố **-vi / -zh**. Bản Trung chỉ ghi tiền gốc (CNY là **元**). Bản Việt chỉ ghi tỷ giá và tổng quy đổi CNY khi đơn dùng USD. Không còn quy đổi VND trên PDF của sổ CNY.
 
-1. Tạo hàng **SP01 – Hàng mẫu**, đơn vị **Cái**, một nhà cung cấp và một khách hàng.
-2. Mở **Kho → dấu + → Phiếu nhập kho**. Nhập số lượng **10**, đổi tiền tệ từ **CNY** sang **VND**, rồi nhập đơn giá **100000**. Tồn kho là **10 cái** và phải trả nhà cung cấp **1.000.000 VND**.
-3. Lập **Phiếu xuất kho** cho khách. Chọn **VND** trước khi nhập số lượng **3** và đơn giá **160000**. Báo cáo ghi doanh thu **480.000 VND**, giá vốn **300.000 VND**, lãi gộp **180.000 VND** và tồn **7 cái**.
-4. Tạo quỹ tiền mặt, sau đó lập phiếu **Khách thanh toán** với số tiền **480000**. Công nợ khách về **0 VND**, quỹ tăng **480.000 VND** và lãi gộp vẫn là **180.000 VND**.
+### Chạy thử một giao dịch
+
+1. Tạo hàng SP01, đơn vị Cái, một nhà cung cấp và một khách hàng.
+2. Nhập kho 10 cái, đơn giá 100 CNY. Tồn 10, phải trả 1.000 CNY.
+3. Xuất 3 cái, đơn giá 160 CNY. Doanh thu 480 CNY, giá vốn 300 CNY, lãi gộp 180 CNY, tồn 7.
+4. Tạo quỹ CNY và thu khách 480 CNY: công nợ về 0, quỹ tăng 480 CNY.
+5. Thử quỹ USD riêng: thanh toán khoản nợ 70 CNY bằng 10 USD với tỷ giá 7. Quỹ giảm 10 USD, công nợ giảm 70 CNY. Thử hủy phiếu để xác nhận cả hai được hoàn lại.
+
+Trước phát hành, chạy **swift test** và build bằng Xcode; workflow IPA cũng chạy kiểm thử trước build. Trên Simulator kiểm tra quỹ CNY/USD, số lẻ, đơn USD, đổi loại tiền, PDF Việt/Trung, đơn 200 dòng và số lượng 1500. Thử nâng cấp từ sổ cũ, chuyển VND → CNY, đóng/mở app, xem sổ gốc, sao lưu/khôi phục trước và sau chuyển. Không xóa bản cài đang chứa dữ liệu thật để thử nghiệm.
 
 ## Quy ước của bản đầu
 
 - App dành cho một người dùng trên một iPhone. Tên người thao tác được lưu trong nhật ký cục bộ. Phân quyền nhân viên và đồng bộ nhiều máy cần một kiến trúc chia sẻ dữ liệu nếu công ty muốn mở rộng.
-- Giá vốn dùng FIFO theo trình tự chốt phiếu, dựa trên giá nhập và tỷ giá của phiếu. Tiền quy đổi làm tròn đến VND. Kết quả vận hành phục vụ theo dõi nội bộ. Thuế, phân bổ vận chuyển hoặc thuế nhập khẩu vào giá vốn và chênh lệch tỷ giá khi thanh toán cần được xác nhận với khách hàng.
+- Giá vốn dùng FIFO theo trình tự chốt phiếu, dựa trên giá nhập và tỷ giá của phiếu. Tiền hạch toán làm tròn đến 2 số lẻ CNY. Kết quả vận hành phục vụ theo dõi nội bộ. Thuế, phân bổ vận chuyển hoặc thuế nhập khẩu vào giá vốn và chênh lệch tỷ giá khi thanh toán cần được xác nhận với khách hàng.
 - Mở **Tổng quan → Cài đặt → Sao lưu và khôi phục** để xuất tệp **.soxnk** mã hóa bằng mật khẩu. Khôi phục trên bản cài mới trước khi nhập hồ sơ. Ghi nhớ mật khẩu riêng và chọn vị trí lưu được công ty cho phép. Phiên bản này dùng sao lưu thủ công.
 - Trước khi nhập dữ liệu thật, thử đóng mở ứng dụng, xuất và khôi phục bản sao trên bản cài trống, kiểm tra thông báo trên iPhone và đối chiếu số liệu một kỳ mẫu với sổ hiện có.

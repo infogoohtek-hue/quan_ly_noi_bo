@@ -7,9 +7,22 @@ struct SettingsView: View {
     @State private var editingName = false
     @State private var confirmDemo = false
     @State private var error: String?
+    @State private var showCurrencyMigration = false
 
     var body: some View {
         List {
+            Section("Tiền tệ") {
+                LabeledContent("Tiền hạch toán", value: store.ledger.baseCurrency)
+                if store.ledger.baseCurrency == "VND" && !store.viewingOriginalVND {
+                    Button("Chuyển dữ liệu sang CNY", systemImage: "arrow.triangle.2.circlepath") { showCurrencyMigration = true }
+                }
+                if store.hasOriginalVND {
+                    Button(store.viewingOriginalVND ? "Quay về sổ CNY hiện tại" : "Xem sổ VND gốc (chỉ đọc)") {
+                        do { try store.showOriginalVND(!store.viewingOriginalVND) }
+                        catch { self.error = error.localizedDescription }
+                    }
+                }
+            }
             Section {
                 Button {
                     editingName = true
@@ -46,6 +59,7 @@ struct SettingsView: View {
         .navigationTitle("Cài đặt")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $editingName) { ActorEditor(name: store.ledger.actor) }
+        .sheet(isPresented: $showCurrencyMigration) { CurrencyMigrationView() }
         .confirmationDialog("Thêm dữ liệu mẫu vào sổ hiện tại?", isPresented: $confirmDemo, titleVisibility: .visible) {
             Button("Thêm dữ liệu mẫu") {
                 do { try store.apply { try $0.loadDemoData() } }
@@ -55,6 +69,69 @@ struct SettingsView: View {
             Text("Số liệu mẫu sẽ xuất hiện trong tồn kho, công nợ và báo cáo lợi nhuận.")
         }
         .errorNotice($error)
+    }
+}
+
+struct CurrencyMigrationView: View {
+    @EnvironmentObject private var store: AppStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var rateText = ""
+    @State private var candidate: Ledger?
+    @State private var confirm = false
+    @State private var error: String?
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    LabeledContent("1 CNY = (VND)") {
+                        TextField("Nhập tỷ giá thực tế", text: $rateText).keyboardType(.decimalPad)
+                            .multilineTextAlignment(.trailing)
+                    }
+                    .onChange(of: rateText) { _, _ in candidate = nil }
+                    Text("Đổi giá VND, số dư quỹ và thu chi sang CNY. Giữ giá gốc CNY/USD; quy tỷ giá USD về CNY và tính lại FIFO. Tiền CNY làm tròn 2 số lẻ. Nếu bảng giá đã có CNY, ưu tiên giá CNY gốc.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                    Button("Kiểm tra và xem trước") {
+                        do {
+                            guard let rate = BusinessFormat.parseDecimal(rateText) else { throw BusinessError("Nhập tỷ giá hợp lệ.") }
+                            candidate = try store.ledger.convertedToCNY(vndPerCNY: rate)
+                        } catch { candidate = nil; self.error = error.localizedDescription }
+                    }
+                } header: { Text("Chuyển sổ VND sang CNY") }
+                Section {
+                    NavigationLink("Xuất sao lưu có mật khẩu trước khi chuyển") { BackupView() }
+                    Text("App giữ bản VND gốc trên máy để bạn xem lại và xuất sao lưu sau khi chuyển. Các chứng từ giữ số hiệu, ngày và trạng thái.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+                if let candidate {
+                    Section("Kết quả sau chuyển") {
+                        LabeledContent("Đơn hàng", value: String(candidate.orders.count))
+                        LabeledContent("Hóa đơn", value: String(candidate.invoices.count))
+                        LabeledContent("Phiếu kho", value: String(candidate.stock.count))
+                        ForEach(candidate.funds) { fund in
+                            LabeledContent(fund.name, value: Theme.money(candidate.fundBalance(fund.id), currency: fund.currency))
+                        }
+                        ForEach(candidate.partners) { partner in
+                            LabeledContent(partner.name, value: Theme.money(candidate.debt(for: partner.id), currency: "CNY"))
+                        }
+                        Button("Xác nhận chuyển sang CNY") { confirm = true }
+                    }
+                }
+            }
+            .navigationTitle("Chuyển tiền tệ")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Đóng") { dismiss() } } }
+            .confirmationDialog("Áp dụng tỷ giá đã nhập và chuyển sổ sang CNY?", isPresented: $confirm, titleVisibility: .visible) {
+                Button("Chuyển sang CNY") {
+                    do {
+                        guard let rate = BusinessFormat.parseDecimal(rateText), candidate != nil else { throw BusinessError("Kiểm tra dữ liệu trước khi chuyển.") }
+                        try store.convertToCNY(vndPerCNY: rate)
+                        dismiss()
+                    } catch { self.error = error.localizedDescription }
+                }
+            }
+            .errorNotice($error)
+        }
     }
 }
 

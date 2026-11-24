@@ -5,41 +5,38 @@ import TradeCore
 struct TradeCurrencyDraft {
     var codeText: String
     var rateText: String
+    var baseCurrency = "CNY"
 
     init(code: String = "CNY", rate: Decimal? = nil) {
         codeText = code
-        rateText = rate.map(BusinessFormat.decimalInput) ?? (code == "VND" ? "1" : "")
+        rateText = rate.map(BusinessFormat.decimalInput) ?? (code == "CNY" ? "1" : "")
     }
 
     var code: String { BusinessFormat.cleaned(codeText).uppercased() }
-    var rate: Decimal? { code == "VND" ? 1 : BusinessFormat.parseDecimal(rateText) }
+    var rate: Decimal? { code == baseCurrency ? 1 : BusinessFormat.parseDecimal(rateText) }
 }
 
 struct TradeCurrencyFields: View {
+    @EnvironmentObject private var store: AppStore
     @Binding var currency: TradeCurrencyDraft
     let clearPrices: () -> Void
 
     var body: some View {
-        LabeledContent("Tiền tệ") {
-            TextField("Ví dụ CNY", text: $currency.codeText)
-                .textInputAutocapitalization(.characters)
-                .autocorrectionDisabled()
-                .multilineTextAlignment(.trailing)
-                .accessibilityLabel("Mã tiền tệ")
+        Picker("Tiền tệ", selection: $currency.codeText) {
+            ForEach(store.ledger.supportedCurrencies, id: \.self) { Text($0).tag($0) }
+        }
+                .onAppear { currency.baseCurrency = store.ledger.baseCurrency }
                 .onChange(of: currency.code) { _, newCode in
-                    currency.rateText = newCode == "VND" ? "1" : ""
+                    currency.rateText = newCode == store.ledger.baseCurrency ? "1" : ""
                     clearPrices()
                 }
-        }
-        if currency.code == "VND" {
-            LabeledContent("Tỷ giá VND", value: "1")
-        } else {
+        if currency.code != store.ledger.baseCurrency {
             HStack {
                 Text("1 \(currency.code.isEmpty ? "đơn vị" : currency.code) =")
-                TextField("Tỷ giá VND", text: $currency.rateText)
+                TextField("Tỷ giá \(store.ledger.baseCurrency)", text: $currency.rateText)
                     .keyboardType(.decimalPad)
                     .multilineTextAlignment(.trailing)
-                Text("VND").foregroundStyle(.secondary)
+                Text(store.ledger.baseCurrency).foregroundStyle(.secondary)
             }
         }
     }
@@ -110,10 +107,10 @@ struct TradeEditor: View {
             Section {
                 Button("Thêm dòng hàng", systemImage: "plus") { lines.append(TradeLineDraft()) }
                     .disabled(lines.count >= 200)
-                if currency.code != "VND" && !currency.code.isEmpty {
+                if currency.code != store.ledger.baseCurrency && !currency.code.isEmpty {
                     LabeledContent("Tổng \(currency.code)", value: BusinessFormat.decimalInput(totals.original))
                 }
-                LabeledContent("Tổng quy đổi", value: Theme.money(totals.vnd))
+                LabeledContent(currency.code == store.ledger.baseCurrency ? "Tổng giá trị" : "Tổng quy đổi", value: Theme.money(totals.base, currency: store.ledger.baseCurrency))
                     .font(.headline)
             }
             Section("Ghi chú") {
@@ -125,14 +122,14 @@ struct TradeEditor: View {
         }
     }
 
-    private var estimatedTotals: (original: Decimal, vnd: Decimal) {
+    private var estimatedTotals: (original: Decimal, base: Decimal) {
         let rate = currency.rate ?? 0
-        return lines.reduce(into: (original: Decimal(0), vnd: Decimal(0))) { totals, line in
+        return lines.reduce(into: (original: Decimal(0), base: Decimal(0))) { totals, line in
             guard let qty = Int(BusinessFormat.cleaned(line.quantity)), qty > 0,
                   let price = BusinessFormat.parseDecimal(line.price) else { return }
             let amount = price * Decimal(qty)
             totals.original += amount
-            totals.vnd += BusinessFormat.roundVND(amount * rate)
+            totals.base += store.ledger.roundMoney(amount * rate)
         }
     }
 

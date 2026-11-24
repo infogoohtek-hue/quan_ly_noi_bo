@@ -171,12 +171,18 @@ public struct Fund: Codable, Identifiable, Equatable, Sendable {
     public var kind: FundKind
     public var opening: Decimal
     public var archivedAt: Date?
+    private var currencyCode: String?
+    public var currency: String {
+        get { currencyCode ?? "VND" }
+        set { currencyCode = newValue }
+    }
 
-    public init(id: UUID = UUID(), name: String = "", kind: FundKind = .cash, opening: Decimal = 0) {
+    public init(id: UUID = UUID(), name: String = "", kind: FundKind = .cash, opening: Decimal = 0, currency: String = "CNY") {
         self.id = id
         self.name = name
         self.kind = kind
         self.opening = opening
+        self.currencyCode = currency
     }
 }
 
@@ -249,22 +255,26 @@ public enum BusinessFormat {
     }
 
     public static func roundVND(_ value: Decimal) -> Decimal {
+        round(value, scale: 0)
+    }
+
+    public static func round(_ value: Decimal, scale: Int = 2) -> Decimal {
         var source = value
         var rounded = Decimal()
-        NSDecimalRound(&rounded, &source, 0, .plain)
+        NSDecimalRound(&rounded, &source, scale, .plain)
         return rounded
     }
 
-    static func lineAmount(price: Decimal, quantity: Int, rate: Decimal, productName: String) throws -> Decimal {
+    static func lineAmount(price: Decimal, quantity: Int, rate: Decimal, productName: String, scale: Int = 2) throws -> Decimal {
         try require(!price.isNaN && price >= 0 && price <= maxPrice, "Đơn giá của \(productName) vượt giới hạn hoặc nhỏ hơn 0.")
-        let amount = roundVND(price * Decimal(quantity) * rate)
-        try require(!amount.isNaN && amount <= maxLineAmount, "Thành tiền VND của \(productName) vượt giới hạn.")
+        let amount = round(price * Decimal(quantity) * rate, scale: scale)
+        try require(!amount.isNaN && amount <= maxLineAmount, "Thành tiền của \(productName) vượt giới hạn.")
         return amount
     }
 
-    static func share(_ amount: Decimal, quantity: Int, of total: Int) -> Decimal {
+    static func share(_ amount: Decimal, quantity: Int, of total: Int, scale: Int = 2) -> Decimal {
         if quantity == total { return amount }
-        return roundVND(amount * Decimal(quantity) / Decimal(total))
+        return round(amount * Decimal(quantity) / Decimal(total), scale: scale)
     }
 
     static func currency(_ value: String) throws -> String {

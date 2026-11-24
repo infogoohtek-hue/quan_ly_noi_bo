@@ -13,7 +13,7 @@ struct InvoiceRow: View {
         let subtitle = [invoice.kindLabel, invoice.partnerName, store.ledger.invoiceStatus(invoice)]
             .compactMap { $0 }
             .joined(separator: " · ")
-        EntryRow(title: invoice.number, subtitle: subtitle, value: Theme.money(invoice.total), icon: "doc.text")
+        EntryRow(title: invoice.number, subtitle: subtitle, value: Theme.money(invoice.total, currency: store.ledger.baseCurrency), icon: "doc.text")
     }
 }
 
@@ -39,14 +39,16 @@ struct InvoiceDetail: View {
                     }
                     LabeledContent("Ngày lập", value: Theme.dateTime(invoice.postedAt))
                     LabeledContent("Tiền tệ", value: invoice.currency)
-                    LabeledContent("Tỷ giá VND", value: BusinessFormat.decimalInput(invoice.rate))
-                    if invoice.currency != "VND" {
+                    if invoice.currency != store.ledger.baseCurrency {
+                        LabeledContent("Tỷ giá \(store.ledger.baseCurrency)", value: BusinessFormat.decimalInput(invoice.rate))
+                    }
+                    if invoice.currency != store.ledger.baseCurrency {
                         LabeledContent("Tổng \(invoice.currency)", value: BusinessFormat.decimalInput(invoice.totalInCurrency))
                     }
-                    LabeledContent("Tổng quy đổi", value: Theme.money(invoice.total))
+                    LabeledContent(currency.code == store.ledger.baseCurrency ? "Tổng giá trị" : "Tổng quy đổi", value: Theme.money(invoice.total, currency: store.ledger.baseCurrency))
                     if let purchase {
-                        LabeledContent("Giá vốn", value: Theme.money(purchase.total))
-                        LabeledContent("Lợi nhuận gộp", value: Theme.money(invoice.total - purchase.total))
+                        LabeledContent("Giá vốn", value: Theme.money(purchase.total, currency: store.ledger.baseCurrency))
+                        LabeledContent("Lợi nhuận gộp", value: Theme.money(invoice.total - purchase.total, currency: store.ledger.baseCurrency))
                             .font(.headline)
                     }
                     if !invoice.memo.isEmpty { Text(invoice.memo) }
@@ -65,7 +67,7 @@ struct InvoiceDetail: View {
                     ForEach(invoice.lines) { line in
                         EntryRow(title: line.displayName,
                                  subtitle: "\(line.productCode) · \(line.quantity) \(line.unitName) × \(BusinessFormat.decimalInput(line.unitPrice)) \(invoice.currency)",
-                                 value: Theme.money(line.amount))
+                                 value: Theme.money(line.amount, currency: store.ledger.baseCurrency))
                     }
                 }
 
@@ -83,7 +85,7 @@ struct InvoiceDetail: View {
                                 StockDetail(id: receipt.id)
                             } label: {
                                 EntryRow(title: receipt.number, subtitle: receipt.cancellation == nil ? "Phiếu nhập kho" : "Đã hủy",
-                                         value: Theme.money(receipt.total), icon: "tray.and.arrow.down")
+                                         value: Theme.money(receipt.total, currency: store.ledger.baseCurrency), icon: "tray.and.arrow.down")
                             }
                         }
                         ForEach(sales) { sale in
@@ -148,7 +150,7 @@ private struct SaleInvoiceEditor: View {
 
     init(purchase: TradeInvoice) {
         self.purchase = purchase
-        _currency = State(initialValue: TradeCurrencyDraft(code: purchase.currency, rate: purchase.rate))
+        _currency = State(initialValue: TradeCurrencyDraft())
         _lines = State(initialValue: purchase.lines.map { SaleLineDraft(purchaseLine: $0) })
     }
 
@@ -157,7 +159,7 @@ private struct SaleInvoiceEditor: View {
         EditorScreen("Hóa đơn bán", commitTitle: "Lưu hóa đơn", save: save) {
             Section("Hóa đơn mua") {
                 LabeledContent("Số hóa đơn", value: purchase.number)
-                LabeledContent("Giá vốn quy đổi", value: Theme.money(purchase.total))
+                LabeledContent("Giá vốn quy đổi", value: Theme.money(purchase.total, currency: store.ledger.baseCurrency))
             }
             Section("Đối tác và tỷ giá bán") {
                 Picker("Khách hàng", selection: $customerID) {
@@ -184,12 +186,12 @@ private struct SaleInvoiceEditor: View {
                 }
             }
             if let totals = estimatedTotals {
-                Section("Quy đổi") {
-                    if currency.code != "VND" {
+                Section("Tổng giá trị") {
+                    if currency.code != store.ledger.baseCurrency {
                         LabeledContent("Tổng \(currency.code)", value: BusinessFormat.decimalInput(totals.original))
                     }
-                    LabeledContent("Doanh thu", value: Theme.money(totals.vnd))
-                    LabeledContent("Lợi nhuận gộp", value: Theme.money(totals.vnd - purchase.total))
+                    LabeledContent("Doanh thu", value: Theme.money(totals.base, currency: store.ledger.baseCurrency))
+                    LabeledContent("Lợi nhuận gộp", value: Theme.money(totals.base - purchase.total, currency: store.ledger.baseCurrency))
                         .font(.headline)
                 }
             }
@@ -199,17 +201,17 @@ private struct SaleInvoiceEditor: View {
         }
     }
 
-    private var estimatedTotals: (original: Decimal, vnd: Decimal)? {
+    private var estimatedTotals: (original: Decimal, base: Decimal)? {
         guard let rate = currency.rate, rate > 0 else { return nil }
         var original = Decimal(0)
-        var vnd = Decimal(0)
+        var base = Decimal(0)
         for line in lines {
             guard let price = BusinessFormat.parseDecimal(line.price) else { return nil }
             let amount = price * Decimal(line.purchaseLine.quantity)
             original += amount
-            vnd += BusinessFormat.roundVND(amount * rate)
+            base += store.ledger.roundMoney(amount * rate)
         }
-        return (original, vnd)
+        return (original, base)
     }
 
     private func save() throws {
