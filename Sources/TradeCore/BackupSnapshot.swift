@@ -2,7 +2,7 @@
 import Foundation
 
 public struct LedgerSnapshot: Codable, Sendable {
-    public static let currentVersion = 3
+    public static let currentVersion = 4
     public let version: Int
     public let exportedAt: Date
     public let ledger: Ledger
@@ -52,11 +52,15 @@ extension Ledger {
         let partnersByID = Set(partnerSides.keys)
         let fundsByID = Set(funds.map(\.id))
         let ordersByID = Set(orders.map(\.id))
+        let orderMap = Dictionary(uniqueKeysWithValues: orders.map { ($0.id, $0) })
+        var fulfilled: [UUID: [UUID: Int]] = [:]
         var knownStock = Set<UUID>()
         var stockLines = Set<UUID>()
         var convertedPurchases = Set<UUID>()
 
         for product in products {
+            try require(product.defaultUnitID.map { id in product.units.contains { $0.id == id } } ?? true,
+                        "Đơn vị mua/bán mặc định không có trong quy cách.")
             try require(baseCurrency == "VND" || product.prices.allSatisfy { supportedCurrencies.contains($0.currency) },
                         "Tiền tệ bảng giá không hợp lệ.")
             try require(product.baseUnit.factor == 1 && product.packages.allSatisfy { (2...1_000_000).contains($0.factor) },
@@ -78,6 +82,27 @@ extension Ledger {
             try require(document.orderID.map { ordersByID.contains($0) } ?? true, "Thiếu đơn hàng tham chiếu.")
             try require(document.originalID.map { knownStock.contains($0) } ?? true, "Thiếu phiếu kho tham chiếu.")
             _ = try currencyAndRate(document.currency, document.rate)
+            if let orderID = document.orderID {
+                guard let order = orderMap[orderID], document.originalID == nil, document.purchaseInvoiceID == nil,
+                      document.kind == (order.side == .purchase ? .receive : .ship),
+                      document.partnerID == order.partnerID, document.partnerName == order.partnerName,
+                      document.currency == order.currency, document.rate == order.rate,
+                      Set(document.lines.compactMap(\.orderLineID)).count == document.lines.count else {
+                    throw BusinessError("Phiếu kho không khớp đơn hàng tham chiếu.")
+                }
+                for line in document.lines {
+                    guard let lineID = line.orderLineID, let original = order.lines.first(where: { $0.id == lineID }),
+                          line.terms == original else { throw BusinessError("Dòng phiếu kho không khớp hàng hoặc đơn giá của đơn.") }
+                    if document.cancellation == nil {
+                        let prior = fulfilled[orderID, default: [:]][lineID, default: 0]
+                        try require(line.quantity > 0 && line.quantity <= original.quantity - prior,
+                                    "Tổng nhập/xuất vượt số lượng trên đơn \(order.number).")
+                        fulfilled[orderID, default: [:]][lineID] = prior + line.quantity
+                    }
+                }
+            } else {
+                try require(document.lines.allSatisfy { $0.orderLineID == nil }, "Phiếu kho thiếu đơn hàng nguồn.")
+            }
             if let purchaseID = document.purchaseInvoiceID {
                 guard let purchase = purchases[purchaseID], document.kind == .receive,
                       document.orderID == nil, document.originalID == nil,

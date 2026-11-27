@@ -59,6 +59,14 @@ Trước phát hành, chạy **swift test** và build bằng Xcode; workflow IPA
 
 ## Quy ước của bản đầu
 
+### Quy cách và nhập/xuất theo đơn
+
+- Với **1 kiện = 50 tút**, đặt **đơn vị nhỏ nhất = Tút**, thêm quy cách **Kiện chứa 50 Tút**, chọn **đơn vị mua/bán mặc định = Kiện**. App tự chọn Kiện khi thêm hàng vào đơn; giá và số lượng theo Kiện, còn tồn kho tính chính xác theo Tút và hiển thị ví dụ **2 Kiện 25 Tút**. Các mặt hàng cũ chưa chọn mặc định vẫn dùng đơn vị cơ sở trước đây.
+- Nếu đã nhập ngược **đơn vị cơ sở Kiện / quy cách Tút (50)** và hàng chưa có chứng từ: mở **Danh mục → hàng → Sửa → Đổi chiều quy cách đang nhập**, kiểm tra lại giá rồi lưu. Hàng đã có chứng từ không được tự đảo chiều vì sẽ làm sai số lượng lịch sử; cần tạo mã hàng đúng quy cách để sử dụng tiếp.
+- Mở **Kho → + → Phiếu nhập kho** hoặc **Tổng quan → Nhập kho**, chọn đơn mua đang chờ nhập. App lấy sẵn đối tác, tiền tệ, tỷ giá, hàng, quy cách và đơn giá. Tick những dòng nhập đợt này, sửa số lượng, kiểm tra tổng rồi chốt. **Chọn tất cả** điền toàn bộ phần còn lại; bỏ tick chỉ bỏ khỏi đợt nhập, giữ dòng trên đơn. Có thể mở trực tiếp đơn và chọn **Lập phiếu nhập kho** để vào cùng màn hình.
+- Nhập nhiều đợt được theo dõi bằng các phiếu liên kết với đơn; tổng số lượng không vượt phần còn lại của từng dòng. Hủy phiếu sẽ trả lại số chờ nhập tương ứng. Bản sao dữ liệu cũng được kiểm tra liên kết, đơn giá và số lượng cộng dồn. Xuất kho từ đơn bán dùng cùng quy trình.
+- **Nhập kho ngoài đơn / Xuất kho ngoài đơn** dành cho nghiệp vụ độc lập, không giảm phần chờ trên đơn. Nếu hàng thuộc đơn đã có, luôn chọn đơn nguồn thay vì lập phiếu ngoài đơn.
+
 - App dành cho một người dùng trên một iPhone. Tên người thao tác được lưu trong nhật ký cục bộ. Phân quyền nhân viên và đồng bộ nhiều máy cần một kiến trúc chia sẻ dữ liệu nếu công ty muốn mở rộng.
 - Giá vốn dùng FIFO theo trình tự chốt phiếu, dựa trên giá nhập và tỷ giá của phiếu. Tiền hạch toán làm tròn đến 2 số lẻ CNY. Kết quả vận hành phục vụ theo dõi nội bộ. Thuế, phân bổ vận chuyển hoặc thuế nhập khẩu vào giá vốn và chênh lệch tỷ giá khi thanh toán cần được xác nhận với khách hàng.
 - Mở **Tổng quan → Cài đặt → Sao lưu và khôi phục** để xuất tệp **.soxnk** mã hóa bằng mật khẩu. Khôi phục trên bản cài mới trước khi nhập hồ sơ. Ghi nhớ mật khẩu riêng và chọn vị trí lưu được công ty cho phép. Phiên bản này dùng sao lưu thủ công.

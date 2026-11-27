@@ -63,7 +63,7 @@ extension Ledger {
             try require(products.contains { $0.id == terms.productID && $0.archivedAt == nil }, "Mặt hàng \(terms.productName) đã ngừng sử dụng.")
             let filled = fulfillment(on: orderID, lineID: terms.id)
             let remaining = terms.quantity - filled.quantity
-            try require(input.quantity <= remaining, "Số lượng \(terms.productName) vượt phần còn lại của đơn.")
+            try require(input.quantity <= remaining, "\(terms.productName) chỉ còn \(remaining) \(terms.unitName) chưa \(order.side == .purchase ? "nhập" : "giao"). Không được vượt số lượng còn lại của đơn \(order.number).")
             let amount = BusinessFormat.share(terms.amount - filled.amount, quantity: input.quantity, of: remaining, scale: moneyScale)
             return try movementLine(terms, quantity: input.quantity, amount: amount, kind: kind, orderLineID: terms.id, inventory: &inventory)
         }

@@ -88,6 +88,12 @@ struct TradeEditor: View {
         let partners = store.ledger.partners.filter { $0.side == entry.side && $0.archivedAt == nil }
         let totals = estimatedTotals
         EditorScreen(entry.title, commitTitle: entry.commitTitle, save: save) {
+            if entry == .receive || entry == .ship {
+                Section {
+                    Text("Phiếu ngoài đơn: không liên kết và không cập nhật phần chờ trên đơn hàng.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+            }
             Section("Đối tác và tỷ giá") {
                 Picker(entry.side.partnerLabel, selection: $partnerID) {
                     Text("Chọn \(entry.side.partnerLabel.lowercased())").tag(nil as UUID?)
@@ -180,7 +186,7 @@ private struct TradeLineFields: View {
                 ProductSelection { product in
                     if line.product?.id != product.id || line.unit == nil {
                         line.product = product
-                        line.unit = product.baseUnit
+                        line.unit = product.tradeUnit
                         line.oldTerms = nil
                         line.price = ""
                     }
@@ -199,7 +205,7 @@ private struct TradeLineFields: View {
                 )) {
                     if line.unit == nil { Text("Chọn lại quy cách").tag(nil as UUID?) }
                     ForEach(line.packageNames) { unit in
-                        Text(unit.factor == 1 ? unit.name : "\(unit.name) · \(unit.factor) \(line.product?.baseUnit.name ?? "")")
+                        Text(unit.factor == 1 ? unit.name : "1 \(unit.name) = \(unit.factor) \(line.product?.baseUnit.name ?? "")")
                             .tag(unit.id as UUID?)
                     }
                 }

@@ -125,13 +125,26 @@ public struct Product: Codable, Identifiable, Equatable, Sendable {
     public var baseUnit: Unit
     public var packages: [Unit]
     public var prices: [PriceRule]
+    public var defaultUnitID: UUID?
     public var archivedAt: Date?
     public var units: [Unit] { [baseUnit] + packages }
     public var displayName: String { BusinessFormat.bilingualName(name, translatedName) }
+    public var tradeUnit: Unit { units.first { $0.id == defaultUnitID } ?? baseUnit }
+
+    public func packagingDescription(_ unit: Unit) -> String {
+        "1 \(unit.name) = \(unit.factor) \(baseUnit.name)"
+    }
+
+    public func quantityDescription(_ baseQuantity: Int) -> String {
+        let unit = tradeUnit
+        guard unit.factor > 1, baseQuantity >= unit.factor else { return "\(baseQuantity) \(baseUnit.name)" }
+        let remainder = baseQuantity % unit.factor
+        return "\(baseQuantity / unit.factor) \(unit.name)" + (remainder == 0 ? "" : " \(remainder) \(baseUnit.name)")
+    }
 
     public init(
         id: UUID = UUID(), code: String = "", name: String = "", translatedName: String? = nil,
-        baseUnit: Unit = Unit(name: "Cái", factor: 1), packages: [Unit] = [], prices: [PriceRule] = []
+        baseUnit: Unit = Unit(name: "Cái", factor: 1), packages: [Unit] = [], prices: [PriceRule] = [], defaultUnitID: UUID? = nil
     ) {
         self.id = id
         self.code = code
@@ -140,6 +153,7 @@ public struct Product: Codable, Identifiable, Equatable, Sendable {
         self.baseUnit = baseUnit
         self.packages = packages
         self.prices = prices
+        self.defaultUnitID = defaultUnitID
     }
 }
 

@@ -87,7 +87,7 @@ struct StockView: View {
                 }
             }
         }
-        .sheet(item: $entry) { TradeEditor(entry: $0) }
+        .sheet(item: $entry) { TradeEntryScreen(entry: $0) }
     }
 
     private var orders: some View {
@@ -172,8 +172,8 @@ struct StockView: View {
                     ProductDetail(id: product.id)
                 } label: {
                     EntryRow(title: product.displayName,
-                             subtitle: "Chờ nhập \(incoming.formatted()) · Chờ giao \(outgoing.formatted()) · Giữ \(held.formatted())",
-                             value: Theme.count(onHand, unit: product.baseUnit.name),
+                             subtitle: "Chờ nhập \(product.quantityDescription(incoming)) · Chờ giao \(product.quantityDescription(outgoing)) · Giữ \(product.quantityDescription(held))",
+                             value: product.quantityDescription(onHand),
                              icon: "shippingbox")
                 }
             }
@@ -269,12 +269,7 @@ struct OrderDetail: View {
                 OrderPDFPreview(order: order, status: store.ledger.orderStatus(order), baseCurrency: store.ledger.baseCurrency)
             }
             .sheet(isPresented: $showFulfill) {
-                let lines = order.lines.map {
-                    QuantityDraft(id: $0.id, label: $0.productName, unit: $0.unitName, maximum: store.ledger.remaining(on: order, line: $0))
-                }
-                QuantityEditor(title: order.side == .purchase ? "Nhập theo đơn" : "Xuất theo đơn", lines: lines) { quantities, memo in
-                    try store.apply { try $0.fulfill(order.id, quantities: quantities, memo: memo) }
-                }
+                OrderFulfillmentEditor(order: order)
             }
             .sheet(isPresented: $showCancel) {
                 ReasonEditor(heading: "Hủy phần chưa thực hiện", explanation: "Các phiếu kho đã chốt vẫn được tính vào tồn và công nợ.") { reason in
@@ -375,6 +370,217 @@ struct StockDetail: View {
                 }
             }
         }
+    }
+}
+
+struct TradeEntryScreen: View {
+    let entry: TradeEntry
+
+    var body: some View {
+        if entry == .receive || entry == .ship {
+            StockEntryStart(side: entry.side)
+        } else {
+            TradeEditor(entry: entry)
+        }
+    }
+}
+
+private struct StockEntryStart: View {
+    let side: TradeSide
+    @EnvironmentObject private var store: AppStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var selectedOrder: TradeOrder?
+    @State private var standalone = false
+    @State private var query = ""
+
+    private var orders: [TradeOrder] {
+        let search = BusinessFormat.searchKey(query)
+        return store.ledger.orders.reversed().filter { order in
+            order.side == side && order.cancellation == nil &&
+            order.lines.contains { store.ledger.remaining(on: order, line: $0) > 0 } &&
+            (search.isEmpty || ([order.number, order.partnerName] + order.lines.map(\.displayName))
+                .contains { BusinessFormat.searchKey($0).contains(search) })
+        }
+    }
+
+    var body: some View {
+        if let order = selectedOrder {
+            OrderFulfillmentEditor(order: order, chooseAnother: { selectedOrder = nil })
+        } else if standalone {
+            TradeEditor(entry: side == .purchase ? .receive : .ship)
+        } else {
+            NavigationStack {
+                List {
+                    Section {
+                        Text(side == .purchase
+                             ? "Chọn đơn mua để lấy sẵn hàng, quy cách và đơn giá. Chỉ cần tick hàng nhận và chỉnh số lượng."
+                             : "Chọn đơn bán để lấy sẵn hàng, quy cách và đơn giá. Chỉ cần tick hàng giao và chỉnh số lượng.")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                        ForEach(orders) { order in
+                            Button { selectedOrder = order } label: {
+                                let count = order.lines.filter { store.ledger.remaining(on: order, line: $0) > 0 }.count
+                                EntryRow(title: order.number + " · " + order.partnerName,
+                                         subtitle: "\(count) dòng còn \(side == .purchase ? "chờ nhập" : "chờ giao") · \(store.ledger.orderStatus(order))",
+                                         icon: side == .purchase ? "cart" : "bag")
+                            }
+                            .foregroundStyle(.primary)
+                        }
+                        if orders.isEmpty {
+                            Text(query.isEmpty ? "Không có đơn đang chờ xử lý." : "Không tìm thấy đơn phù hợp.")
+                                .foregroundStyle(.secondary)
+                        }
+                    } header: { Text(side == .purchase ? "Nhập kho từ đơn mua" : "Xuất kho từ đơn bán") }
+                    Section {
+                        Button(side == .purchase ? "Nhập kho ngoài đơn" : "Xuất kho ngoài đơn", systemImage: "square.and.pencil") {
+                            standalone = true
+                        }
+                    } footer: {
+                        Text("Phiếu ngoài đơn không liên kết và không trừ phần chờ của đơn hàng. Nếu xử lý một đơn đã có, hãy chọn đơn ở trên.")
+                    }
+                }
+                .navigationTitle(side == .purchase ? "Nhập kho từ đơn mua" : "Xuất kho từ đơn bán")
+                .navigationBarTitleDisplayMode(.inline)
+                .searchable(text: $query, prompt: "Số đơn, đối tác hoặc tên hàng")
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Đóng") { dismiss() } } }
+            }
+        }
+    }
+}
+
+struct OrderFulfillmentEditor: View {
+    private struct Selection: Identifiable {
+        let line: TradeLine
+        var selected = false
+        var quantity = ""
+        var id: UUID { line.id }
+    }
+
+    let order: TradeOrder
+    let chooseAnother: (() -> Void)?
+    @EnvironmentObject private var store: AppStore
+    @State private var selections: [Selection]
+    @State private var memo = ""
+
+    init(order: TradeOrder, chooseAnother: (() -> Void)? = nil) {
+        self.order = order
+        self.chooseAnother = chooseAnother
+        _selections = State(initialValue: order.lines.map { Selection(line: $0) })
+    }
+
+    private func remaining(_ line: TradeLine) -> Int { store.ledger.remaining(on: order, line: line) }
+    private var pending: [Selection] { selections.filter { remaining($0.line) > 0 } }
+    private var totals: (original: Decimal, converted: Decimal) {
+        let receivedByLine = store.ledger.stock.filter { $0.orderID == order.id && $0.cancellation == nil }
+            .flatMap(\.lines).reduce(into: [UUID: Decimal]()) { result, line in
+                if let id = line.orderLineID { result[id, default: 0] += line.amount }
+            }
+        return selections.filter(\.selected).reduce(into: (original: Decimal(0), converted: Decimal(0))) { result, item in
+            let left = remaining(item.line)
+            guard let quantity = Int(BusinessFormat.cleaned(item.quantity)), (1...max(1, left)).contains(quantity), left > 0 else { return }
+            result.original += item.line.unitPrice * Decimal(quantity)
+            // Allocate the remaining base-currency value using the ledger's rounding rules.
+            let received = receivedByLine[item.id, default: 0]
+            result.converted += quantity == left ? item.line.amount - received : store.ledger.roundMoney((item.line.amount - received) * Decimal(quantity) / Decimal(left))
+        }
+    }
+
+    var body: some View {
+        EditorScreen(order.side == .purchase ? "Nhập kho theo đơn" : "Xuất kho theo đơn", commitTitle: "Chốt phiếu", save: save) {
+            Section("Đơn hàng nguồn") {
+                LabeledContent("Số đơn", value: order.number)
+                LabeledContent(order.side.partnerLabel, value: order.partnerName)
+                LabeledContent("Tiền tệ", value: order.currency)
+                if order.currency != store.ledger.baseCurrency {
+                    LabeledContent("Tỷ giá \(store.ledger.baseCurrency)", value: BusinessFormat.decimalInput(order.rate))
+                }
+                if let chooseAnother { Button("Chọn đơn khác", action: chooseAnother) }
+            }
+            Section {
+                HStack {
+                    Button("Chọn tất cả") {
+                        for index in selections.indices {
+                            let left = remaining(selections[index].line)
+                            selections[index].selected = left > 0
+                            selections[index].quantity = left > 0 ? String(left) : ""
+                        }
+                    }
+                    Spacer()
+                    Button("Bỏ chọn tất cả") { for index in selections.indices { selections[index].selected = false } }
+                }
+            } footer: {
+                Text("Tick dòng cần xử lý. Bỏ tick để loại khỏi đợt này; không xóa dòng trên đơn. Số lượng tính theo quy cách gốc, tối đa bằng phần còn lại.")
+            }
+            ForEach($selections) { $item in
+                let line = item.line
+                let left = remaining(line)
+                if left > 0 {
+                    Section {
+                        Toggle(isOn: $item.selected) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(line.displayName).font(.headline)
+                                Text(line.productCode).font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                        .toggleStyle(OrderLineSelectionStyle())
+                        .onChange(of: item.selected) { _, selected in
+                            if selected { item.quantity = String(remaining(line)) }
+                        }
+                        LabeledContent("Quy cách", value: line.factor == 1 ? line.unitName : "1 \(line.unitName) = \(line.factor) \(line.baseUnitName)")
+                        LabeledContent("Đơn giá / \(line.unitName)", value: Theme.money(line.unitPrice, currency: order.currency))
+                        Text("Đặt \(line.quantity) · Đã \(order.side == .purchase ? "nhập" : "giao") \(line.quantity - left) · Còn \(left) \(line.unitName)")
+                            .font(.caption).foregroundStyle(.secondary)
+                        if item.selected {
+                            LabeledContent("\(order.side == .purchase ? "Nhập" : "Giao") lần này (\(line.unitName))") {
+                                TextField("1 - \(left)", text: $item.quantity).keyboardType(.numberPad)
+                                    .multilineTextAlignment(.trailing)
+                            }
+                            if let quantity = Int(BusinessFormat.cleaned(item.quantity)), quantity > 0 && quantity <= left {
+                                LabeledContent("Thành tiền", value: Theme.money(line.unitPrice * Decimal(quantity), currency: order.currency))
+                            } else {
+                                Text("Nhập số nguyên từ 1 đến \(left). Không được vượt số lượng còn lại.")
+                                    .font(.caption).foregroundStyle(.red)
+                            }
+                        }
+                    }
+                }
+            }
+            Section("Đợt này") {
+                LabeledContent("Số dòng đã chọn", value: String(pending.filter(\.selected).count))
+                LabeledContent("Tổng tiền", value: Theme.money(totals.original, currency: order.currency))
+                if order.currency != store.ledger.baseCurrency {
+                    LabeledContent("Tổng quy đổi", value: Theme.money(totals.converted, currency: store.ledger.baseCurrency))
+                }
+            }
+            Section("Ghi chú") { TextField("Nội dung đợt nhập/xuất", text: $memo, axis: .vertical) }
+        }
+    }
+
+    private func save() throws {
+        let quantities = try selections.filter(\.selected).map { item -> LineQuantity in
+            let left = remaining(item.line)
+            guard let quantity = Int(BusinessFormat.cleaned(item.quantity)), quantity > 0 && quantity <= left else {
+                throw BusinessError("\(item.line.productName) chỉ được nhập/giao từ 1 đến \(left) \(item.line.unitName).")
+            }
+            return LineQuantity(lineID: item.id, quantity: quantity)
+        }
+        guard !quantities.isEmpty else { throw BusinessError("Chọn ít nhất một dòng hàng để chốt phiếu.") }
+        try store.apply { try $0.fulfill(order.id, quantities: quantities, memo: memo) }
+    }
+}
+
+private struct OrderLineSelectionStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Button { configuration.isOn.toggle() } label: {
+            HStack(spacing: 12) {
+                Image(systemName: configuration.isOn ? "checkmark.square.fill" : "square")
+                    .font(.title2).foregroundStyle(Theme.brand)
+                configuration.label.foregroundStyle(.primary)
+                Spacer(minLength: 0)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityValue(configuration.isOn ? "Đã chọn" : "Chưa chọn")
     }
 }
 

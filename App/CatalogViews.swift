@@ -75,7 +75,7 @@ struct CatalogView: View {
                     ProductDetail(id: product.id)
                 } label: {
                     EntryRow(title: product.displayName, subtitle: product.archivedAt == nil ? product.code : product.code + " · Đã ngừng sử dụng",
-                             value: Theme.count(inventory[product.id]?.quantity ?? 0, unit: product.baseUnit.name), icon: "shippingbox")
+                             value: product.quantityDescription(inventory[product.id]?.quantity ?? 0), icon: "shippingbox")
                 }
             }
         }
@@ -129,15 +129,16 @@ struct ProductDetail: View {
                     if let name = product.translatedName {
                         LabeledContent("Tên ngoại ngữ", value: name)
                     }
-                    LabeledContent("Đơn vị cơ sở", value: product.baseUnit.name)
+                    LabeledContent("Đơn vị nhỏ nhất", value: product.baseUnit.name)
+                    LabeledContent("Đơn vị mua/bán", value: product.tradeUnit.name)
                     LabeledContent("Tồn thực tế", value: stock(for: product))
-                    LabeledContent("Chờ nhập", value: Theme.count(store.ledger.expectedQuantities(for: .purchase)[id] ?? 0, unit: product.baseUnit.name))
-                    LabeledContent("Chờ giao", value: Theme.count(store.ledger.expectedQuantities(for: .sale)[id] ?? 0, unit: product.baseUnit.name))
+                    LabeledContent("Chờ nhập", value: product.quantityDescription(store.ledger.expectedQuantities(for: .purchase)[id] ?? 0))
+                    LabeledContent("Chờ giao", value: product.quantityDescription(store.ledger.expectedQuantities(for: .sale)[id] ?? 0))
                 }
                 if !product.packages.isEmpty {
                     Section("Quy cách đóng gói") {
                         ForEach(product.packages) { unit in
-                            LabeledContent(unit.name, value: Theme.count(unit.factor, unit: product.baseUnit.name))
+                            Text(product.packagingDescription(unit))
                         }
                     }
                 }
@@ -179,7 +180,7 @@ struct ProductDetail: View {
 
     private func stock(for product: Product) -> String {
         let quantity = store.ledger.stockLevels()[product.id]?.quantity ?? 0
-        return Theme.count(quantity, unit: product.baseUnit.name)
+        return product.quantityDescription(quantity)
     }
 }
 
@@ -202,6 +203,8 @@ struct ProductEditor: View {
     @State private var product: Product
     @State private var packages: [PackageForm]
     @State private var prices: [PriceForm]
+    @State private var showReversePackaging = false
+    @State private var packagingError: String?
     let onSaved: (UUID) -> Void
 
     init(product: Product, onSaved: @escaping (UUID) -> Void = { _ in }) {
@@ -227,24 +230,44 @@ struct ProductEditor: View {
                     set: { product.translatedName = $0 }
                 ))
                 .autocorrectionDisabled()
-                TextField("Đơn vị cơ sở, ví dụ Cái", text: $product.baseUnit.name)
+                TextField("Đơn vị nhỏ nhất, ví dụ Tút", text: $product.baseUnit.name)
                     .disabled(used)
             }
             Section {
                 ForEach($packages) { $package in
                     VStack(alignment: .leading, spacing: 10) {
-                        TextField("Tên quy cách, ví dụ Thùng", text: $package.name)
-                        TextField("Số đơn vị cơ sở", text: $package.factor)
-                            .keyboardType(.numberPad)
+                        TextField("Đơn vị lớn, ví dụ Kiện", text: $package.name)
+                        LabeledContent("1 \(package.name.isEmpty ? "đơn vị lớn" : package.name) chứa") {
+                            TextField("Số lượng", text: $package.factor)
+                                .keyboardType(.numberPad)
+                                .multilineTextAlignment(.trailing)
+                            Text(product.baseUnit.name).foregroundStyle(.secondary)
+                        }
+                        if let factor = Int(package.factor), factor > 1 {
+                            Text("1 \(package.name) = \(factor) \(product.baseUnit.name)")
+                                .font(.caption).foregroundStyle(Theme.brand)
+                        }
                     }
                     .padding(.vertical, 5)
                 }
                 .onDelete(perform: removePackages)
                 Button("Thêm quy cách", systemImage: "plus") { packages.append(PackageForm()) }
+                if !used && packages.count == 1 {
+                    Button("Đổi chiều quy cách đang nhập", systemImage: "arrow.up.arrow.down") { showReversePackaging = true }
+                }
             } header: {
                 Text("Quy cách đóng gói")
             } footer: {
-                Text("Ví dụ 1 thùng chứa 24 cái, nhập hệ số 24.")
+                Text("Ví dụ 1 kiện = 50 tút: đơn vị nhỏ nhất là Tút, đơn vị lớn là Kiện, số lượng 50. Chọn Kiện làm đơn vị mua/bán bên dưới. Hàng đã có chứng từ giữ nguyên đơn vị nhỏ nhất để bảo toàn tồn kho.")
+            }
+
+            Section("Đơn vị mua/bán mặc định") {
+                Picker("Đơn vị", selection: $product.defaultUnitID) {
+                    Text(product.baseUnit.name.isEmpty ? "Đơn vị nhỏ nhất" : product.baseUnit.name).tag(nil as UUID?)
+                    ForEach(packages) { unit in
+                        Text(unit.name.isEmpty ? "Quy cách mới" : unit.name).tag(unit.id as UUID?)
+                    }
+                }
             }
 
             Section("Bảng giá bán") {
@@ -265,15 +288,36 @@ struct ProductEditor: View {
                     .padding(.vertical, 5)
                 }
                 .onDelete { prices.remove(atOffsets: $0) }
-                Button("Thêm giá bán", systemImage: "plus") { prices.append(PriceForm(unitID: product.baseUnit.id)) }
+                Button("Thêm giá bán", systemImage: "plus") { prices.append(PriceForm(unitID: product.defaultUnitID ?? product.baseUnit.id)) }
             }
         }
+        .confirmationDialog("Đảo đơn vị nhỏ nhất và đơn vị lớn?", isPresented: $showReversePackaging, titleVisibility: .visible) {
+            Button("Đổi chiều và chọn đơn vị lớn để mua/bán") { reversePackaging() }
+        } message: {
+            if let package = packages.first {
+                Text("Quy cách sẽ thành: 1 \(product.baseUnit.name) = \(package.factor) \(package.name). Kiểm tra lại giá bán theo từng đơn vị trước khi lưu.")
+            }
+        }
+        .errorNotice($packagingError)
     }
 
     private func removePackages(_ offsets: IndexSet) {
         let ids = Set(offsets.map { packages[$0].id })
         packages.remove(atOffsets: offsets)
         prices.removeAll { ids.contains($0.unitID) }
+        if let id = product.defaultUnitID, ids.contains(id) { product.defaultUnitID = nil }
+    }
+
+    private func reversePackaging() {
+        do {
+            guard let package = packages.first, let factor = Int(BusinessFormat.cleaned(package.factor)) else {
+                throw BusinessError("Nhập hệ số quy cách hợp lệ trước khi đổi chiều.")
+            }
+            var input = product
+            input.packages = [TradeCore.Unit(id: package.id, name: package.name, factor: factor)]
+            product = try store.ledger.reversingPackaging(of: input, smallerUnitID: package.id)
+            packages = product.packages.map { PackageForm(id: $0.id, name: $0.name, factor: String($0.factor)) }
+        } catch { packagingError = error.localizedDescription }
     }
 
     private func save() throws {

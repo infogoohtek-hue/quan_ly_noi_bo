@@ -16,6 +16,7 @@ extension Ledger {
         try require(!product.name.isEmpty && !product.code.isEmpty && !product.baseUnit.name.isEmpty, "Nhập mã hàng, tên hàng và đơn vị cơ sở.")
         try require(product.packages.count <= 30 && product.prices.count <= 200, "Vượt số quy cách hoặc dòng bảng giá cho phép.")
         let unitIDs = Set(product.units.map(\.id))
+        try require(product.defaultUnitID.map { unitIDs.contains($0) } ?? true, "Chọn đơn vị mua/bán có trong quy cách.")
         let unitNames = Set(product.units.map { BusinessFormat.searchKey($0.name) })
         try require(unitIDs.count == product.units.count && unitNames.count == product.units.count, "Tên quy cách đóng gói phải khác nhau.")
         try require(product.packages.allSatisfy { !$0.name.isEmpty && (2...1_000_000).contains($0.factor) }, "Mỗi quy cách phải có tên và quy đổi từ 2 đến 1 triệu đơn vị cơ sở.")
@@ -54,6 +55,20 @@ extension Ledger {
         orders.contains { $0.lines.contains { $0.productID == productID } }
             || stock.contains { $0.lines.contains { $0.terms.productID == productID } }
             || invoices.contains { $0.lines.contains { $0.productID == productID } }
+    }
+
+    /// Repairs an unused, inverted setup such as base Kiện + package Tút(50).
+    /// Historical documents retain their recorded conversion factors.
+    public func reversingPackaging(of input: Product, smallerUnitID: UUID) throws -> Product {
+        try require(!hasTradeHistory(for: input.id), "Hàng đã có chứng từ nên không thể đảo đơn vị cơ sở. Tạo mã hàng mới với quy cách đúng để giữ lịch sử tồn kho.")
+        try require(input.packages.count == 1, "Chỉ đảo trực tiếp khi có một quy cách. Với nhiều quy cách, hãy chỉnh các hệ số tương ứng trước khi lưu.")
+        guard let smaller = input.packages.first(where: { $0.id == smallerUnitID }),
+              (2...1_000_000).contains(smaller.factor) else { throw BusinessError("Chọn quy cách cần đổi chiều.") }
+        var result = input
+        result.baseUnit = Unit(id: smaller.id, name: smaller.name, factor: 1)
+        result.packages = [Unit(id: input.baseUnit.id, name: input.baseUnit.name, factor: smaller.factor)]
+        result.defaultUnitID = input.baseUnit.id
+        return result
     }
 
     public mutating func savePartner(_ input: Partner, at: Date = .now) throws {

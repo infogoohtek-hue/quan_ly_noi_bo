@@ -128,7 +128,7 @@ struct DashboardView: View {
                 }
             }
         }
-        .sheet(item: $entry) { TradeEditor(entry: $0) }
+        .sheet(item: $entry) { TradeEntryScreen(entry: $0) }
     }
 
     private func heroMetric(_ label: String, _ amount: Decimal) -> some View {
